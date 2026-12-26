@@ -78,6 +78,7 @@
 
     import type { Index } from '@/app/api/attachments/presentation';
     import { log } from '@/app/api/diagnostics';
+    import type { SearchInputKind } from '@/app/api/search/queries';
     import type { SelectedSkill, SkillMetadata } from '@/app/api/skills/catalog';
     import { LogoButton } from '@/components/ui/button';
     import { t } from '@/i18n';
@@ -145,6 +146,7 @@
     let selectionDragCleanup: (() => void) | null = null;
 
     const emit = defineEmits<{
+        activationInputChange: [inputKinds: SearchInputKind[], version: number];
         'update:queryText': [query: string];
         modelChange: [capabilities: ModelCapabilities];
         attachmentRemoveRequest: [id: string];
@@ -182,6 +184,8 @@
             )
         ),
         emitQueryText: (value) => emit('update:queryText', value),
+        emitActivationInputChange: (kinds, version) =>
+            emit('activationInputChange', kinds, version),
         emitModelChange: (capabilities) => emit('modelChange', capabilities),
         emitModelOverrideChange: (value) => emit('modelOverrideChange', value),
         emitRemoveAttachmentRequest: (id) => emit('attachmentRemoveRequest', id),
@@ -334,7 +338,8 @@
     watch(
         disabled,
         (isDisabled) => {
-            editor.value?.setEditable(!isDisabled);
+            // A review changes editability, not the captured launch input.
+            editor.value?.setEditable(!isDisabled, false);
             if (!isDisabled) return;
             skillAutocomplete.close();
             fileAutocomplete.close();
@@ -434,7 +439,7 @@
 
     onMounted(() => {
         initEditor();
-        editor.value?.setEditable(!disabled.value);
+        editor.value?.setEditable(!disabled.value, false);
         editorHostRef.value?.addEventListener(
             MODEL_TAG_ACTIVATE_EVENT,
             handleModelDropdownToggleRequest

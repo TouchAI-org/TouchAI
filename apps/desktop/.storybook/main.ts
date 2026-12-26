@@ -15,10 +15,11 @@ import { fileURLToPath } from 'node:url';
 
 import type { StorybookConfig } from '@storybook/vue3-vite';
 
+import { miniappUiPlugin } from '../scripts/miniapp-ui.mjs';
 import productFontPlugin from './product-font-plugin.js';
 
 const config: StorybookConfig = {
-    stories: ['../src/**/*.stories.@(ts|js)', '../tests/visual/fixtures/**/*.stories.ts'],
+    stories: ['../src/**/*.stories.@(ts|js)', '../tests/visual/stories/**/*.stories.ts'],
     addons: [],
     framework: {
         name: '@storybook/vue3-vite',
@@ -47,6 +48,7 @@ const config: StorybookConfig = {
         };
         viteConfig.plugins ??= [];
         viteConfig.plugins.push(productFontPlugin());
+        viteConfig.plugins.push(miniappUiPlugin());
 
         // Visual fixtures load product components after the iframe has mounted. Prebundle
         // those dependencies so Vite does not reload the page and destroy the callback.

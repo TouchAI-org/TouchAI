@@ -9,11 +9,13 @@ import type {
     WidgetInfo,
 } from '@/app/api/agent/history';
 import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
+import type { MiniappHistoryPart } from '@/types/miniapp/conversation';
 
 /** One normalized conversation part with only the fields needed for rendering. */
 export type RenderedMessagePart =
     | (ContextCompactionMessagePart & { key: string })
     | (UserMessagePart & { key: string })
+    | (MiniappHistoryPart & { key: string })
     | {
           key: string;
           type: 'image';
@@ -35,6 +37,7 @@ export type RenderedMessagePart =
           type: 'text';
           content: string;
           privacyAnnotations: PrivacyReviewAnnotation[];
+          presentation?: 'plain';
       }
     | {
           key: string;

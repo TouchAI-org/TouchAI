@@ -15,6 +15,7 @@ import type {
 } from './index';
 
 export type BuiltInToolId =
+    | 'miniapp'
     | 'activate_skill'
     | 'bash'
     | 'file_search'
@@ -33,6 +34,7 @@ export type BuiltInToolId =
     | 'computer_use';
 
 export interface BaseBuiltInToolExecutionContext {
+    sessionId?: number;
     signal?: AbortSignal;
     taskSignal?: AbortSignal;
     stopTask?(): void;

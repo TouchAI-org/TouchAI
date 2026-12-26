@@ -2,6 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import Icons from 'unplugin-icons/vite';
 
+import { miniappUiPlugin } from './scripts/miniapp-ui.mjs';
+
 export function createDesktopVitePlugins(desktopRoot) {
     if (!desktopRoot) throw new Error('desktopRoot is required');
     return [
@@ -9,6 +11,7 @@ export function createDesktopVitePlugins(desktopRoot) {
             compiler: 'vue3',
             collectionsNodeResolvePath: desktopRoot,
         }),
+        miniappUiPlugin(),
         tailwindcss(),
         vue(),
     ];

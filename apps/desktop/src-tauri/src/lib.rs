@@ -151,6 +151,7 @@ pub fn run() {
         .manage(BuiltInProcessExecutionRegistry::new())
         .manage(core::browser::BrowserRuntime::new())
         .manage(McpClientManager::new())
+        .manage(core::miniapp_runtime::MiniappRuntime::default())
         .manage(core::updater::AppUpdaterState::default())
         .manage(core::updater::notification::AppUpdateNotificationRuntime::default())
         .on_page_load(|webview, payload| {
@@ -162,6 +163,14 @@ pub fn run() {
                     .try_state::<core::storage::StorageRuntime>()
                 {
                     tauri::async_runtime::spawn(storage.abort_window("main"));
+                }
+                if let Some(runtime) = webview
+                    .app_handle()
+                    .try_state::<core::miniapp_runtime::MiniappRuntime>()
+                {
+                    if let Err(code) = runtime.ai.cancel_host() {
+                        warn!("Miniapp AI host reload cleanup failed: {code}");
+                    }
                 }
                 if let Err(error) =
                     core::window::search::surface::register_renderer_load_on_main_thread(
@@ -181,6 +190,16 @@ pub fn run() {
 
     let builder = builder
         .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                if let Some(runtime) = window
+                    .app_handle()
+                    .try_state::<core::miniapp_runtime::MiniappRuntime>()
+                {
+                    if let Err(code) = runtime.release_owner(window.label()) {
+                        warn!("Miniapp view cleanup failed: {code}");
+                    }
+                }
+            }
             if matches!(window.label(), "main" | "settings")
                 && matches!(
                     event,

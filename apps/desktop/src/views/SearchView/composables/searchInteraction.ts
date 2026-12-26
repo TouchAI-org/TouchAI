@@ -3,7 +3,16 @@
  * 收口页面交互状态、QuickSearch / overlay 策略与键盘语义解释，
  * 避免页面编排层和输入层同时承载交互规则。
  */
-import { computed, type ComputedRef, onScopeDispose, reactive, type Ref, ref, watch } from 'vue';
+import {
+    computed,
+    type ComputedRef,
+    nextTick,
+    onScopeDispose,
+    reactive,
+    type Ref,
+    ref,
+    watch,
+} from 'vue';
 
 import {
     cloneInputHistorySnapshot,
@@ -16,6 +25,7 @@ import {
 } from '@/app/api/agent/history';
 import { log } from '@/app/api/diagnostics';
 import type { SearchSurfaceCommandEvent } from '@/app/api/search/events';
+import type { SearchInputKind } from '@/app/api/search/queries';
 import {
     isRendererOnlySearchKeybindingAction,
     type SearchKeybindingActionId,
@@ -72,6 +82,7 @@ interface ShouldCheckShortcutEntryInput {
 interface UseQuickSearchCoordinatorOptions {
     queryText: Ref<string>;
     attachments: Ref<unknown[]>;
+    selectedInputKinds?: Readonly<Ref<readonly SearchInputKind[]>>;
     sessionHistory: Ref<SessionMessage[]>;
     cursorContext: Ref<SearchCursorContext>;
     modelOverride: Ref<SearchModelOverride>;
@@ -517,7 +528,10 @@ export function useQuickSearchCoordinator(options: UseQuickSearchCoordinatorOpti
             !!query.trim() &&
             !cursorContext.value.isMultiLine &&
             !modelOverride.value.modelId &&
-            attachments.value.length === 0
+            (attachments.value.length === 0 ||
+                options.selectedInputKinds?.value.some(
+                    (kind) => kind === 'file' || kind === 'image'
+                ) === true)
         );
     }
 
@@ -530,7 +544,13 @@ export function useQuickSearchCoordinator(options: UseQuickSearchCoordinatorOpti
         );
     }
 
+    let quickSearchSyncEpoch = 0;
+    onScopeDispose(() => {
+        quickSearchSyncEpoch++;
+    });
+
     function syncQuickSearchPanel(query = queryText.value) {
+        quickSearchSyncEpoch++;
         if (options.quickSearchHandoff?.value) {
             return;
         }
@@ -563,6 +583,7 @@ export function useQuickSearchCoordinator(options: UseQuickSearchCoordinatorOpti
         () => ({
             query: queryText.value,
             attachmentCount: attachments.value.length,
+            selectedInputKinds: options.selectedInputKinds?.value ?? [],
             sessionCount: sessionHistory.value.length,
             isMultiLine: cursorContext.value.isMultiLine,
             selectedModelId: modelOverride.value.modelId,
@@ -580,7 +601,11 @@ export function useQuickSearchCoordinator(options: UseQuickSearchCoordinatorOpti
                 return;
             }
             lastQuickSearchSyncState = nextState;
-            syncQuickSearchPanel(state.query);
+            const epoch = ++quickSearchSyncEpoch;
+            // Slot descendants can receive their new eligibility after this post watcher.
+            void nextTick(() => {
+                if (epoch === quickSearchSyncEpoch) syncQuickSearchPanel(state.query);
+            });
         },
         { flush: 'post' }
     );

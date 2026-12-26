@@ -33,6 +33,36 @@ async function buildSessionHistoryFromData(
 
 const BASE_TIME = '2026-05-22T10:00:00.000Z';
 
+it('user given an imported future Miniapp when reopening history then retains one readable summary without starting a runtime', async () => {
+    const summary = 'Saved calculator · CNY';
+    const history = await buildSessionHistory({
+        messages: [
+            createMessageRow({
+                id: 20,
+                role: 'assistant',
+                parts: [
+                    createMessagePart({ id: 201, message_id: 20, type: 'text', content: summary }),
+                    createMessagePart({
+                        id: 202,
+                        message_id: 20,
+                        type: 'miniapp',
+                        content: summary,
+                        sort_order: 1,
+                        data: '{"formatVersion":99}',
+                    }),
+                ],
+            }),
+        ],
+        turns: [],
+        attempts: [],
+        resolveServerName: () => '',
+    });
+    expect(history[0]?.content).toBe(summary);
+    expect(history[0]?.parts).toEqual([
+        { id: 'miniapp-202', type: 'miniapp', partId: 202, summary, reference: null },
+    ]);
+});
+
 function createToolCallRow(messageCreatedAt: string, toolLogCreatedAt: string): MessageRow {
     return {
         id: 11,

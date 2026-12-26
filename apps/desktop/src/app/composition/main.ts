@@ -16,6 +16,7 @@ import { createTaskModelBindings } from '@/app/workflows/agent/modelBindings';
 import { createTaskStatusPublisher } from '@/app/workflows/agent/notifications';
 import { createMainTaskObservations } from '@/app/workflows/agent/observations';
 import { createOperationPrivacy } from '@/app/workflows/agent/operationPrivacy';
+import { persistHostUnloadCancellation } from '@/database/queries/hostCancellation';
 import { tt } from '@/i18n';
 import { createAgentSessions } from '@/modules/agent';
 import type {
@@ -178,6 +179,7 @@ export function assembleDesktopMainAgent(input: {
         saveOriginal: saveOriginalImage,
     });
     const bindings = createTaskModelBindings({ selection: createModelSelection(), connections });
+    const miniappModelSelection = createModelSelection();
     const settings = Object.freeze({
         initialize: input.settings.initialize.bind(input.settings),
         readEffectiveValue: input.settings.readEffectiveValue.bind(input.settings),
@@ -248,6 +250,19 @@ export function assembleDesktopMainAgent(input: {
     const dataManagement = assembleDataManagement(assembly.sessions);
     return Object.freeze({
         sessions: assembly.sessions,
+        async getMiniappModel() {
+            return (await miniappModelSelection.get()).summary;
+        },
+        cancelUnloadingTasks() {
+            for (const task of assembly.sessions.listActiveTasks()) {
+                if (task.turnId !== null) {
+                    void persistHostUnloadCancellation(task.turnId, task.taskId).catch((error) =>
+                        log.warn('[Agent] Host cancellation could not be persisted', error)
+                    );
+                }
+                assembly.sessions.cancelTask(task.taskId);
+            }
+        },
         queries,
         toolsAdministration: tools.administration,
         mcpAdministration: tools.mcpAdministration,

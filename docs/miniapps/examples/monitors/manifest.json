@@ -1,0 +1,159 @@
+{
+    "manifestVersion": 1,
+    "id": "local.service-monitors",
+    "name": "Service monitors",
+    "version": "1.0.0",
+    "hostApi": "^1.0.0",
+    "runtime": {
+        "kind": "html"
+    },
+    "requires": {
+        "monitor.read": "^1.0.0",
+        "ui.components": "^1.0.0"
+    },
+    "permissions": ["network:request", "monitors:run", "notifications:send"],
+    "network": {
+        "origins": ["https://api.example.com"]
+    },
+    "data": {
+        "schemaVersion": 1
+    },
+    "contributes": {
+        "entries": [
+            {
+                "id": "stock",
+                "title": "Stock monitor",
+                "defaultMode": "desktop_widget",
+                "modes": {
+                    "desktop_widget": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse",
+                        "sizePresets": ["square-small", "square-medium"]
+                    },
+                    "standalone_tool": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse"
+                    },
+                    "conversation_app": {
+                        "entry": "index.html",
+                        "instancePolicy": "per_invocation"
+                    }
+                },
+                "parameters": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "endpoint": {
+                                "type": "string",
+                                "maxLength": 4096
+                            },
+                            "label": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "kind": {
+                                "type": "string",
+                                "enum": ["stock"]
+                            },
+                            "threshold": {
+                                "type": "number"
+                            }
+                        },
+                        "required": ["endpoint", "label", "kind", "threshold"],
+                        "additionalProperties": false
+                    },
+                    "defaults": {
+                        "kind": "stock",
+                        "label": "Stock"
+                    }
+                },
+                "monitor": {
+                    "urlParameter": "endpoint",
+                    "intervalSeconds": 60,
+                    "alert": {
+                        "pointer": "/price",
+                        "operator": "gte",
+                        "parameter": "threshold",
+                        "message": "Stock threshold reached"
+                    }
+                }
+            },
+            {
+                "id": "tibo",
+                "title": "Tibo reset monitor",
+                "defaultMode": "desktop_widget",
+                "modes": {
+                    "desktop_widget": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse",
+                        "sizePresets": ["square-small", "square-medium"]
+                    },
+                    "standalone_tool": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse"
+                    },
+                    "conversation_app": {
+                        "entry": "index.html",
+                        "instancePolicy": "per_invocation"
+                    }
+                },
+                "parameters": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "endpoint": {
+                                "type": "string",
+                                "maxLength": 4096
+                            },
+                            "label": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "kind": {
+                                "type": "string",
+                                "enum": ["reset"]
+                            },
+                            "confirmed": {
+                                "type": "boolean",
+                                "enum": [true]
+                            }
+                        },
+                        "required": ["endpoint", "label", "kind", "confirmed"],
+                        "additionalProperties": false
+                    },
+                    "defaults": {
+                        "kind": "reset",
+                        "label": "Tibo",
+                        "confirmed": true
+                    }
+                },
+                "monitor": {
+                    "urlParameter": "endpoint",
+                    "intervalSeconds": 60,
+                    "alert": {
+                        "pointer": "/resetConfirmed",
+                        "operator": "eq",
+                        "parameter": "confirmed",
+                        "message": "Service confirmed a reset"
+                    }
+                }
+            }
+        ],
+        "search": [
+            {
+                "id": "stock-tool",
+                "entryId": "stock",
+                "mode": "standalone_tool",
+                "keywords": ["stock", "quote", "股票", "行情"],
+                "accepts": []
+            },
+            {
+                "id": "tibo-tool",
+                "entryId": "tibo",
+                "mode": "standalone_tool",
+                "keywords": ["tibo", "reset", "重置"],
+                "accepts": []
+            }
+        ]
+    }
+}

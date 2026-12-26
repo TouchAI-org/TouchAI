@@ -95,6 +95,8 @@ function buildLatestCompletedMessageMarkerParts(
                     return `${part.type}:${part.id}:${part.asset.key}`;
                 case 'widget':
                     return `${part.type}:${part.id}:${part.widgetId}`;
+                case 'miniapp':
+                    return `${part.type}:${part.id}:${part.partId}:${part.summary}`;
                 case 'context_compaction':
                     return `${part.type}:${part.id}:${part.state}`;
                 default:

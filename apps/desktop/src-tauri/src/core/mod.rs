@@ -12,6 +12,9 @@ pub mod database;
 pub mod download;
 pub(crate) mod execution_cancellation;
 pub mod mcp;
+pub mod miniapp;
+#[path = "miniapp/runtime.rs"]
+pub mod miniapp_runtime;
 pub mod observability;
 pub mod privacy_filter;
 pub mod product_config;

@@ -1,6 +1,7 @@
 import { agentApiKey } from '@/app/api/agent';
 import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import { miniappsApiKey } from '@/app/api/miniapps';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { modelMetadataApiKey } from '@/app/api/models/metadata';
 import { modelOperationsKey } from '@/app/api/models/operations';
@@ -13,12 +14,14 @@ import { mcpApiKey } from '@/app/api/tools/mcp';
 import { mainToolsStartupApiKey } from '@/app/api/tools/startup';
 import type { initializeAgentWindow } from '@/app/bootstrap/agent';
 import { initializeSearchWindow } from '@/app/bootstrap/search';
+import { assembleMiniappsWindow } from '@/app/composition/miniapps';
 
 /** Mount the main view with the same bounded clients installed by production bootstrap. */
 export function createMainViewClients(window: ReturnType<typeof initializeAgentWindow>) {
     const search = initializeSearchWindow('main');
     return {
         provide: {
+            [miniappsApiKey as symbol]: { ...assembleMiniappsWindow(), search: search.miniapps },
             [agentApiKey as symbol]: window.api,
             [productAnalyticsApiKey as symbol]: window.productAnalytics,
             [settingsApiKey as symbol]: window.settings,

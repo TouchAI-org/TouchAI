@@ -34,8 +34,11 @@ export const database = {
         return invoke('database_query', { request });
     },
 
-    batch(requests: DatabaseQueryRequest[]): Promise<DatabaseQueryResponse[]> {
-        return invoke('database_batch', { requests });
+    batch(
+        requests: DatabaseQueryRequest[],
+        options?: { atomic: boolean }
+    ): Promise<DatabaseQueryResponse[]> {
+        return invoke('database_batch', { requests, ...options });
     },
 
     txBegin(behavior?: DatabaseTransactionBehavior): Promise<string> {

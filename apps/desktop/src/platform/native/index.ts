@@ -8,6 +8,7 @@ import { database } from './database';
 import { font } from './font';
 import { log } from './log';
 import * as mcp from './mcp';
+import { miniapps } from './miniapps';
 import { observability } from './observability';
 import { paths } from './paths';
 import { privacyFilter } from './privacyFilter';
@@ -29,6 +30,11 @@ export type {
     McpToolDefinition,
     McpTransportType,
 } from './mcp';
+export type {
+    NativeMiniappDiagnostic,
+    NativeMiniappInspection,
+    NativeMiniappPackage,
+} from './miniapps';
 export type { SearchSurfaceShortcutEntry } from './shortcut';
 export type {
     AppUpdateChannel,
@@ -87,6 +93,7 @@ export {
     font,
     log,
     mcp,
+    miniapps,
     observability,
     paths,
     privacyFilter,
@@ -116,6 +123,7 @@ export const native = {
     paths,
     privacyFilter,
     mcp,
+    miniapps,
     quickSearch,
     runtime,
     storage,

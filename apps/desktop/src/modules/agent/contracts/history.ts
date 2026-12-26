@@ -1,5 +1,7 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
+import type { MiniappHistoryPart } from '@/types/miniapp/conversation';
+
 import type {
     AgentStructuredPayload,
     AiTextPhase,
@@ -102,6 +104,8 @@ export interface TextMessagePart {
     content: string;
     /** Live-only provider phase; restored history omits it. */
     phase?: AiTextPhase;
+    /** Miniapp results are plain text and cannot create executable visual replies. */
+    presentation?: 'plain';
 }
 
 export interface ReasoningMessagePart {
@@ -162,6 +166,7 @@ export interface UserMessagePart extends UserMessageData {
 
 export type SessionPart =
     | AssistantImagePart
+    | MiniappHistoryPart
     | TextMessagePart
     | ReasoningMessagePart
     | ToolCallMessagePart

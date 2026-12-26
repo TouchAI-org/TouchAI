@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseArgsStringToArgv } from 'string-argv';
+
 /**
  * WebView2 launch flags for automated desktop E2E.
  *
@@ -23,6 +25,15 @@ export const DEFAULT_E2E_WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = [
 export function resolveE2eWebView2AdditionalBrowserArguments(env = process.env) {
     const configured = env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS?.trim();
     return configured || DEFAULT_E2E_WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+}
+
+export function resolveE2eWebView2DriverOptions(userDataFolder, env = process.env) {
+    return {
+        userDataFolder,
+        additionalBrowserArguments: parseArgsStringToArgv(
+            resolveE2eWebView2AdditionalBrowserArguments(env)
+        ),
+    };
 }
 
 export function withE2eWebView2Env(env = process.env, options = {}) {

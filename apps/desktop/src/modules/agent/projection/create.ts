@@ -752,7 +752,7 @@ export class SessionTaskProjection {
         );
 
         return message.parts.some((part) => {
-            if (part.type === 'image') return true;
+            if (part.type === 'image' || part.type === 'miniapp') return true;
             if (part.type === 'context_compaction') return part.state === 'compacted';
             if (part.type === 'user_message') return true;
             if (part.type === 'text' || part.type === 'reasoning') {

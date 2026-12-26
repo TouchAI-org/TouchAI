@@ -886,7 +886,7 @@ describe('TouchAI search smoke', () => {
 
         const samples = await browser.execute(
             () =>
-                new Promise((done) => {
+                new Promise((done, reject) => {
                     const frames = [];
                     const startedAt = performance.now();
                     const sample = () => {
@@ -913,7 +913,7 @@ describe('TouchAI search smoke', () => {
                         requestAnimationFrame(sample);
                     };
                     requestAnimationFrame(sample);
-                    window.sendPrompt('Short conversation layout');
+                    window.__TOUCHAI_E2E__.sendPrompt('Short conversation layout').catch(reject);
                 })
         );
 

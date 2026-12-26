@@ -1,3 +1,6 @@
+// Load the production host with the fixture, before individual task deadlines begin.
+import '@/app/composition/main';
+
 import { clearMocks, mockWindows } from '@tauri-apps/api/mocks';
 import {
     closeTestDatabases,

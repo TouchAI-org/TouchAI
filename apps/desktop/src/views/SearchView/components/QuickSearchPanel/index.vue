@@ -80,6 +80,7 @@
         SearchActivationContext,
         SearchMatch,
     } from '@/app/api/search/queries';
+    import type { SearchInputKind } from '@/app/api/search/queries';
     import { fileSearchItem } from '@/app/api/search/queries';
     import {
         ResultItem,
@@ -102,6 +103,8 @@
     });
 
     interface Props {
+        inputKinds?: readonly SearchInputKind[];
+        selectionVersion?: number;
         open: boolean;
         searchQuery: string;
         enabled?: boolean;
@@ -120,6 +123,8 @@
         referenceMode: false,
         maxHeight: undefined,
         compact: false,
+        inputKinds: () => [],
+        selectionVersion: 0,
         getActivationContext: undefined,
     });
 
@@ -137,6 +142,8 @@
 
     const quickSearchLogic = useQuickSearchLogic({
         open: toRef(props, 'open'),
+        inputKinds: toRef(props, 'inputKinds'),
+        selectionVersion: toRef(props, 'selectionVersion'),
         searchQuery: toRef(props, 'searchQuery'),
         enabled: toRef(props, 'enabled'),
         handoff: toRef(props, 'handoff'),

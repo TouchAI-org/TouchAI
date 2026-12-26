@@ -1,0 +1,25 @@
+@import 'tailwindcss' source(none);
+@import './tokens/primitive.css';
+@import './tokens/semantic.css';
+@import './motion.css';
+@import '../components/ui/scroll-area/scrollbars.css';
+
+@source '../components/ui/button';
+@source '../components/ui/input';
+@source '../components/ui/switch';
+@source '../components/ui/badge';
+
+/* Layout utilities are bounded and shared; apps use the host primitives for controls. */
+@source inline(
+    'flex grid block hidden flex-col flex-wrap items-center items-start justify-between justify-end gap-1 gap-2 gap-3 gap-4 gap-6 p-2 p-3 p-4 p-6 m-0 mt-2 mt-4 w-full min-w-0 max-w-full space-y-2 space-y-3 space-y-4 text-xs text-sm text-base text-lg text-xl font-medium font-semibold text-text-primary text-text-secondary text-text-danger bg-canvas bg-surface-raised bg-surface-sunken border border-border-subtle rounded-card rounded-control'
+);
+
+@layer base {
+    body {
+        margin: 0;
+        color: var(--touchai-color-text, var(--color-text-primary));
+        background: var(--touchai-color-canvas, var(--color-canvas));
+        font-family: var(--touchai-font-sans, var(--font-sans));
+        -webkit-font-smoothing: antialiased;
+    }
+}

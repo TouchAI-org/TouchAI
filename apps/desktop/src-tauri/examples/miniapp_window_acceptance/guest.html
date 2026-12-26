@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Deliberately no charset meta: native HTML responses must declare UTF-8. -->
+<style>
+    body {
+        margin: 0;
+        padding: 16px;
+        background: #f8f8f8;
+        color: var(--touchai-color-text, #4a4039);
+        font: 14px system-ui;
+    }
+    h1 {
+        font-size: 26px;
+    }
+    input {
+        box-sizing: border-box;
+        width: 100%;
+    }
+</style>
+<h1>42.80</h1>
+<p>EXAMPLE · 中文 · local fixture</p>
+<input value="Retained form" aria-label="Retained form" />
+<p id="status">Starting</p>
+<script>
+    (async () => {
+        let isolated = false;
+        try {
+            parent.document.body;
+        } catch {
+            isolated = true;
+        }
+        const prior = await touchai.storage.read();
+        let generation = prior.generation;
+        const count = (prior.value?.count || 0) + 1;
+        const documentId = crypto.randomUUID();
+        const field = document.querySelector('input');
+        let writing = Promise.resolve();
+        const save = (sample = '') => {
+            writing = writing.then(async () => {
+                const value = {
+                    count,
+                    documentId,
+                    isolated,
+                    parent: parent !== window,
+                    sample,
+                    color: getComputedStyle(document.body).color,
+                    label: document.querySelector('p').textContent,
+                    form: field.value,
+                    width: innerWidth,
+                    height: innerHeight,
+                };
+                generation = (
+                    await touchai.storage.write(value, { expectedGeneration: generation })
+                ).generation;
+                document.getElementById('status').textContent = 'Saved ' + count;
+            });
+            writing.catch(
+                (error) => (document.getElementById('status').textContent = error.message)
+            );
+            return writing;
+        };
+        await save();
+        parent.postMessage(
+            { channel: 'touchai-widget-shell', nonce: 'fake', payload: { action: 'close' } },
+            '*'
+        );
+        addEventListener('message', (event) => {
+            if (event.source !== parent) return;
+            if (event.data.type === 'theme') void save();
+            if (event.data.type === 'probe-edit') {
+                field.focus();
+                field.select();
+                void save('editing');
+            }
+            if (event.data.type === 'probe-snapshot') void save(event.data.sample);
+        });
+    })().catch((error) => (document.getElementById('status').textContent = error.message));
+</script>

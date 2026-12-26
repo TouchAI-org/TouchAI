@@ -1,6 +1,7 @@
 import { mountComposable } from '@tests/utils/composables';
+import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 
 import { createInputHistorySnapshot, type SessionMessage } from '@/app/api/agent/history';
 import {
@@ -332,6 +333,62 @@ describe('createSearchEntryPolicy', () => {
 });
 
 describe('useQuickSearchCoordinator', () => {
+    it('user given attached files in an idle draft when selecting one then sees launcher results until deselecting without bypassing model or conversation intent', async () => {
+        const selectedInputKinds = ref<('file' | 'image' | 'text')[]>([]);
+        const quickSearchOpen = ref(false);
+        const modelOverride = ref<SearchModelOverride>({ modelId: null, providerId: null });
+        const sessionHistory = ref<SessionMessage[]>([]);
+        const controller = createControllerStub();
+        controller.triggerQuickSearch.mockImplementation(() => {
+            quickSearchOpen.value = true;
+        });
+        controller.closeQuickSearch.mockImplementation(() => {
+            quickSearchOpen.value = false;
+        });
+        const options = {
+            queryText: ref('selected files'),
+            attachments: ref([{ id: 'private' }, { id: 'selected' }]),
+            selectedInputKinds,
+            sessionHistory,
+            cursorContext: ref({
+                isMultiLine: false,
+                cursorAtStart: false,
+                cursorAtTextStart: false,
+                cursorAtEnd: false,
+            }),
+            modelOverride,
+            modelDropdownState: ref({ isOpen: false }),
+            activeOverlay: ref<'none' | 'model-dropdown' | 'session-history'>('none'),
+            quickSearchOpen,
+            controller,
+        };
+        const mounted = await mountComposable(() => useQuickSearchCoordinator(options));
+        try {
+            mounted.result.syncQuickSearchPanel();
+            expect(quickSearchOpen.value).toBe(false);
+            selectedInputKinds.value = ['file'];
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(true);
+            selectedInputKinds.value = [];
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(false);
+            selectedInputKinds.value = ['text'];
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(false);
+            selectedInputKinds.value = ['image'];
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(true);
+            modelOverride.value = { modelId: 'chosen-model', providerId: 1 };
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(false);
+            modelOverride.value = { modelId: null, providerId: null };
+            sessionHistory.value = [createUserMessage('1')];
+            await flushPromises();
+            expect(quickSearchOpen.value).toBe(false);
+        } finally {
+            mounted.unmount();
+        }
+    });
     it('user given a conversation and a tagged multiline draft when typing @ then searches its filename and keeps the draft on dismissal', async () => {
         const controller = createControllerStub();
         const queryText = ref('Please compare\n@read');
@@ -364,13 +421,13 @@ describe('useQuickSearchCoordinator', () => {
             expect(controller.triggerQuickSearch).toHaveBeenLastCalledWith('read');
             controller.triggerQuickSearch.mockClear();
             fileAutocompleteQuery.value = null;
-            await nextTick();
+            await flushPromises();
             expect(controller.closeQuickSearch).toHaveBeenCalled();
             expect(controller.triggerQuickSearch).not.toHaveBeenCalled();
             expect(queryText.value).toBe('Please compare\n@read');
 
             fileAutocompleteQuery.value = '';
-            await nextTick();
+            await flushPromises();
             expect(controller.triggerQuickSearch).toHaveBeenLastCalledWith('');
         } finally {
             mounted.unmount();
@@ -421,11 +478,11 @@ describe('useQuickSearchCoordinator', () => {
 
                 queryText.value = 'ordinary search';
                 skillInputActive.value = false;
-                await nextTick();
+                await flushPromises();
                 expect(quickSearchOpen.value).toBe(true);
 
                 skillInputActive.value = true;
-                await nextTick();
+                await flushPromises();
                 expect(quickSearchOpen.value).toBe(false);
             } finally {
                 mounted.unmount();
@@ -471,7 +528,7 @@ describe('useQuickSearchCoordinator', () => {
         expect(controller.triggerQuickSearch).toHaveBeenCalledWith('touchai');
 
         attachments.value = [{ id: 'attachment-blocker' }];
-        await nextTick();
+        await flushPromises();
 
         expect(controller.closeQuickSearch).toHaveBeenCalled();
 
@@ -505,19 +562,19 @@ describe('useQuickSearchCoordinator', () => {
         );
 
         modelOverride.value = { modelId: 'gpt-5', providerId: 2 };
-        await nextTick();
+        await flushPromises();
         expect(controller.closeQuickSearch).toHaveBeenCalled();
 
         controller.closeQuickSearch.mockClear();
         modelOverride.value = { modelId: null, providerId: null };
         sessionHistory.value = [createUserMessage('9', { content: 'existing prompt' })];
-        await nextTick();
+        await flushPromises();
         expect(controller.closeQuickSearch).toHaveBeenCalled();
 
         controller.closeQuickSearch.mockClear();
         sessionHistory.value = [];
         activeOverlay.value = 'session-history';
-        await nextTick();
+        await flushPromises();
         // A popup blocks auto-opening; it must not dismiss a list that is already showing results.
         expect(controller.closeQuickSearch).not.toHaveBeenCalled();
         expect(mounted.result.shouldTriggerQuickSearch('touchai')).toBe(false);

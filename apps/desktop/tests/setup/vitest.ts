@@ -63,6 +63,14 @@ if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'undefined
 beforeEach(async () => {
     installTauriMocks();
     mockTauriCommand('built_in_tools_available_shells', ['powershell']);
+    mockTauriCommand('miniapp_claim_ai', null);
+    mockTauriCommand('miniapp_claim_surface', null);
+    mockTauriCommand('miniapp_read_catalog', { apps: [], diagnostics: [], truncated: false });
+    mockTauriCommand('miniapp_restore_windows', {
+        instances: [],
+        diagnostics: [],
+        truncated: false,
+    });
     (await createTestWindowPresentation()).install();
     Reflect.set(config.global.provide, productAnalyticsApiKey, createTestAnalyticsWindow().product);
 });

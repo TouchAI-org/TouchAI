@@ -159,6 +159,10 @@ const settingDefinitions: Partial<Record<NavigationSection, SearchItemDefinition
             targetId: 'privacy-filter-secret-prefixes',
         },
     ],
+    miniapps: [
+        { labelKey: 'settings.miniapps.title', targetId: 'miniapps-list' },
+        { labelKey: 'settings.miniapps.refresh', targetId: 'miniapps-refresh' },
+    ],
     browser: [
         { labelKey: 'settings.browser.browserDataPath', targetId: 'browser-data-path' },
         { labelKey: 'settings.browser.executablePath', targetId: 'browser-executable' },

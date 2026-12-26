@@ -1,8 +1,11 @@
 import type { AppLocale } from '../config/locales';
+import { miniappMessagesEnUS, miniappMessagesZhCN } from './miniappMessages';
 import { skillsMessagesEnUS, skillsMessagesZhCN } from './skillsMessages';
 import { usageMessagesEnUS, usageMessagesZhCN } from './usageMessages';
+import { visualReplyMessagesEnUS, visualReplyMessagesZhCN } from './visualReplyMessages';
 
 const zhCNMessages = {
+    ...miniappMessagesZhCN,
     'conversation.modelSetup.empty.title': '暂无可用模型',
     'conversation.modelSetup.empty.description': '消息已保留，设置好模型后可以点击继续',
     'conversation.modelSetup.noDefault.title': '暂无默认模型',
@@ -84,6 +87,7 @@ const zhCNMessages = {
     'privacy.operation.send': '发送原文',
     ...skillsMessagesZhCN,
     ...usageMessagesZhCN,
+    ...visualReplyMessagesZhCN,
     'common.settings': '设置',
     'common.saved': '保存成功',
     'common.count': '{count} 项',
@@ -1632,6 +1636,7 @@ const zhCNMessages = {
 } as const;
 
 const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
+    ...miniappMessagesEnUS,
     'conversation.modelSetup.empty.title': 'No models available',
     'conversation.modelSetup.empty.description': 'Your message is saved. Add a model to continue.',
     'conversation.modelSetup.noDefault.title': 'No default model',
@@ -1721,6 +1726,7 @@ const enUSMessages: Record<keyof typeof zhCNMessages, string> = {
     'privacy.operation.send': 'Send original',
     ...skillsMessagesEnUS,
     ...usageMessagesEnUS,
+    ...visualReplyMessagesEnUS,
     'common.settings': 'Settings',
     'common.saved': 'Saved',
     'common.count': '{count} items',

@@ -35,12 +35,6 @@ vi.mock('@/views/SearchView/components/ConversationPanel/components/ToolCallItem
         template: '<div class="tool-call" :data-name="toolCall?.namespacedName" />',
     },
 }));
-vi.mock('@/views/SearchView/components/ConversationPanel/components/WidgetFrame.vue', () => ({
-    default: {
-        props: ['widget'],
-        template: '<div class="widget" :data-id="widget?.widgetId" />',
-    },
-}));
 vi.mock(
     '@/views/SearchView/components/ConversationPanel/components/ToolApprovalHistoryCard.vue',
     () => ({
@@ -529,7 +523,9 @@ describe('user sees an answer whose parts are backed by richer records', () => {
             widgets: [widget('call-1')],
         });
 
-        expect(wrapper.find('.widget').exists()).toBe(true);
+        expect(wrapper.get('iframe').attributes('sandbox')).toBe('allow-scripts');
+        expect(wrapper.get('iframe').attributes('srcdoc')).toContain('<p>chart</p>');
+        expect(wrapper.get('iframe').attributes('srcdoc')).not.toContain('sendPrompt');
         expect(wrapper.find('.tool-call').exists()).toBe(false);
     });
 

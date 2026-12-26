@@ -1,0 +1,335 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "manifestVersion": {
+            "const": 1
+        },
+        "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+        },
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+        },
+        "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+        },
+        "hostApi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+        },
+        "runtime": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "const": "html"
+                }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+        },
+        "requires": {
+            "type": "object",
+            "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96,
+                "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+            },
+            "maxProperties": 32
+        },
+        "optional": {
+            "type": "object",
+            "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96,
+                "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+            },
+            "maxProperties": 32
+        },
+        "permissions": {
+            "type": "array",
+            "items": {
+                "enum": [
+                    "storage:instance",
+                    "storage:app",
+                    "conversation:result",
+                    "network:request",
+                    "monitors:run",
+                    "files:read",
+                    "files:export",
+                    "notifications:send",
+                    "ai:request",
+                    "surface:open",
+                    "configuration:read"
+                ]
+            },
+            "minItems": 0,
+            "maxItems": 32,
+            "uniqueItems": true
+        },
+        "network": {
+            "type": "object",
+            "properties": {
+                "origins": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1, "maxLength": 253 },
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "uniqueItems": true
+                }
+            },
+            "required": ["origins"],
+            "additionalProperties": false
+        },
+        "data": {
+            "type": "object",
+            "properties": {
+                "schemaVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                }
+            },
+            "required": ["schemaVersion"],
+            "additionalProperties": false
+        },
+        "extensions": {
+            "type": "object",
+            "maxProperties": 16,
+            "propertyNames": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*){2,}$"
+            }
+        },
+        "contributes": {
+            "type": "object",
+            "properties": {
+                "settings": {
+                    "type": "object",
+                    "properties": {
+                        "schema": { "type": "object" },
+                        "defaults": { "type": "object" }
+                    },
+                    "required": ["schema"],
+                    "additionalProperties": false
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 96,
+                                "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+                            },
+                            "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160
+                            },
+                            "defaultMode": {
+                                "enum": ["desktop_widget", "standalone_tool", "conversation_app"]
+                            },
+                            "modes": {
+                                "type": "object",
+                                "properties": {
+                                    "desktop_widget": {
+                                        "type": "object",
+                                        "properties": {
+                                            "entry": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 240
+                                            },
+                                            "instancePolicy": {
+                                                "enum": ["reuse", "multiple"]
+                                            },
+                                            "sizePresets": {
+                                                "type": "array",
+                                                "items": {
+                                                    "enum": ["square-small", "square-medium"]
+                                                },
+                                                "minItems": 1,
+                                                "maxItems": 2,
+                                                "uniqueItems": true
+                                            }
+                                        },
+                                        "required": ["entry", "instancePolicy", "sizePresets"],
+                                        "additionalProperties": false
+                                    },
+                                    "standalone_tool": {
+                                        "type": "object",
+                                        "properties": {
+                                            "entry": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 240
+                                            },
+                                            "instancePolicy": {
+                                                "enum": ["reuse", "multiple"]
+                                            }
+                                        },
+                                        "required": ["entry", "instancePolicy"],
+                                        "additionalProperties": false
+                                    },
+                                    "conversation_app": {
+                                        "type": "object",
+                                        "properties": {
+                                            "entry": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 240
+                                            },
+                                            "instancePolicy": {
+                                                "const": "per_invocation"
+                                            }
+                                        },
+                                        "required": ["entry", "instancePolicy"],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                            },
+                            "parameters": {
+                                "type": "object",
+                                "properties": {
+                                    "schema": {
+                                        "type": "object"
+                                    },
+                                    "defaults": {
+                                        "type": "object"
+                                    }
+                                },
+                                "required": ["schema"],
+                                "additionalProperties": false
+                            },
+                            "monitor": {
+                                "type": "object",
+                                "properties": {
+                                    "urlParameter": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                    },
+                                    "intervalSeconds": {
+                                        "type": "integer",
+                                        "minimum": 60,
+                                        "maximum": 86400
+                                    },
+                                    "alert": {
+                                        "type": "object",
+                                        "properties": {
+                                            "pointer": { "type": "string", "maxLength": 256 },
+                                            "operator": { "enum": ["eq", "gte", "lte"] },
+                                            "parameter": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 128
+                                            },
+                                            "message": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                            }
+                                        },
+                                        "required": ["pointer", "operator", "parameter", "message"],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": ["urlParameter", "intervalSeconds"],
+                                "additionalProperties": false
+                            }
+                        },
+                        "required": ["id", "title", "defaultMode", "modes"],
+                        "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                },
+                "search": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 96,
+                                "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+                            },
+                            "entryId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 96,
+                                "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+                            },
+                            "mode": {
+                                "enum": ["desktop_widget", "standalone_tool", "conversation_app"]
+                            },
+                            "keywords": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                },
+                                "minItems": 0,
+                                "maxItems": 32
+                            },
+                            "accepts": {
+                                "type": "array",
+                                "items": {
+                                    "enum": ["text", "file", "image"]
+                                },
+                                "minItems": 0,
+                                "maxItems": 3,
+                                "uniqueItems": true
+                            }
+                        },
+                        "required": ["id", "entryId", "mode", "keywords"],
+                        "additionalProperties": false
+                    },
+                    "minItems": 0,
+                    "maxItems": 64
+                }
+            },
+            "required": ["entries"],
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "manifestVersion",
+        "id",
+        "name",
+        "version",
+        "hostApi",
+        "runtime",
+        "data",
+        "contributes"
+    ],
+    "additionalProperties": false
+}

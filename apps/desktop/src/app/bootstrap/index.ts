@@ -8,6 +8,7 @@ import { agentApiKey } from '@/app/api/agent';
 import { analyticsPreferencesApiKey } from '@/app/api/analytics/preferences';
 import { productAnalyticsApiKey } from '@/app/api/analytics/product';
 import { clipboardDraftApiKey } from '@/app/api/attachments/drafts';
+import { miniappsApiKey } from '@/app/api/miniapps';
 import { modelAdministrationApiKey } from '@/app/api/models/administration';
 import { modelDiscoveryApiKey } from '@/app/api/models/discovery';
 import { type ModelMetadataApi, modelMetadataApiKey } from '@/app/api/models/metadata';
@@ -36,6 +37,7 @@ import {
 import { isE2eTestMode } from '@/app/api/windows/runtime';
 import { initializeAgentWindow } from '@/app/bootstrap/agent';
 import { initializeSearchWindow } from '@/app/bootstrap/search';
+import { assembleMiniappsWindow } from '@/app/composition/miniapps';
 import { installI18n } from '@/i18n';
 import { log } from '@/platform/diagnostics';
 import { initObservability } from '@/platform/diagnostics';
@@ -252,6 +254,12 @@ export async function initializeApp() {
     if (presentation.diagnostics) app.provide(diagnosticsAdminApiKey, presentation.diagnostics);
     const agentWindow = initializeAgentWindow();
     const searchWindow = initializeSearchWindow(getNativeWindowLabel());
+    if (getNativeWindowLabel() === 'main' || getNativeWindowLabel() === 'settings') {
+        app.provide(
+            miniappsApiKey,
+            Object.freeze({ ...assembleMiniappsWindow(), search: searchWindow.miniapps })
+        );
+    }
     if (searchWindow.api) app.provide(searchApiKey, searchWindow.api);
     if (searchWindow.clipboard) app.provide(clipboardDraftApiKey, searchWindow.clipboard);
     app.provide(agentApiKey, agentWindow.api);

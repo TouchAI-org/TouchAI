@@ -9,6 +9,7 @@ import {
     createWindowsE2eAppLauncher,
     DEFAULT_E2E_WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
     resolveE2eWebView2AdditionalBrowserArguments,
+    resolveE2eWebView2DriverOptions,
     withE2eWebView2Env,
 } from '../../e2e-tests/webview2-env.js';
 
@@ -21,6 +22,29 @@ afterEach(() => {
 });
 
 describe('E2E WebView2 launch environment', () => {
+    it('user given driver-owned WebView startup when launching then receives the same browser flags and isolated profile', () => {
+        expect(resolveE2eWebView2DriverOptions('D:/isolated profile', {})).toEqual({
+            userDataFolder: 'D:/isolated profile',
+            additionalBrowserArguments:
+                DEFAULT_E2E_WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.split(' '),
+        });
+    });
+
+    it('user given quoted custom browser arguments when launching with the driver then each argument and the override survive', () => {
+        expect(
+            resolveE2eWebView2DriverOptions('D:/profile', {
+                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
+                    '--remote-debugging-port=9333 "--disk-cache-dir=D:/cache directory"',
+            })
+        ).toEqual({
+            userDataFolder: 'D:/profile',
+            additionalBrowserArguments: [
+                '--remote-debugging-port=9333',
+                '--disk-cache-dir=D:/cache directory',
+            ],
+        });
+    });
+
     it('defaults to remote-debugging flags that keep DevToolsActivePort available', () => {
         expect(resolveE2eWebView2AdditionalBrowserArguments({})).toBe(
             DEFAULT_E2E_WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS

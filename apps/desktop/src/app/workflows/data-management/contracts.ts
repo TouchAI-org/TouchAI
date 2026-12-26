@@ -28,10 +28,27 @@ export const dataManagementErrorCodes = [
     'storage_operation_cancelled',
     'storage_operation_interrupted',
     'storage_operation_not_cancellable',
+    'BACKUP_CONFLICT',
+    'BACKUP_DATABASE_FAILED',
+    'BACKUP_RESTORE_UNCERTAIN',
+    'BACKUP_EXPORT_UNCERTAIN',
+    'FILE_EXISTS',
+    'BACKUP_LIMIT',
+    'STORAGE_LIMIT',
+    'MINIAPP_BUSY',
+    'BACKUP_INVALID',
+    'INVALID_RECORD',
+    'UNSUPPORTED_RECORD',
+    'UNSAFE_PACKAGE',
+    'DATA_SCHEMA_MISMATCH',
+    'INCOMPLETE_OPERATION',
 ] as const;
 export class DataManagementError extends Error {
-    constructor(readonly code: (typeof dataManagementErrorCodes)[number]) {
-        super(code);
+    constructor(
+        readonly code: (typeof dataManagementErrorCodes)[number],
+        message: string = code
+    ) {
+        super(message);
         this.name = 'DataManagementError';
     }
 }

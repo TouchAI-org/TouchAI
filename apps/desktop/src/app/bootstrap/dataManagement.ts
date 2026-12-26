@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { describeBackupFailure } from '@/app/api/settings/dataManagement';
 import type {
     DataManagementApi,
     DataManagementHost,
@@ -184,8 +185,10 @@ function archiveFilters(mode: ImportMode) {
             extensions: ['zip'],
         },
     ];
-    if (mode === 'full')
+    if (mode === 'full') {
+        filters.unshift({ name: t('miniapp.backup.filter'), extensions: ['touchai'] });
         filters.push({ name: t('database.backup.dialog.filterName'), extensions: ['db'] });
+    }
     return filters;
 }
 
@@ -258,6 +261,9 @@ export function createDataManagementWindow(input: {
             }, combined.signal);
         } catch (error) {
             if (error instanceof DataManagementError) throw error;
+            const code = error instanceof Error ? error.message : error;
+            const parsed = z.enum(dataManagementErrorCodes).safeParse(code);
+            if (parsed.success) throw new DataManagementError(parsed.data);
             throw unconfirmed();
         } finally {
             running--;
@@ -334,7 +340,13 @@ export function createDataManagementWindow(input: {
                 if (!pending.delete(requestId)) return;
                 clearTimeout(timer);
                 if (reply.ok) resolve(reply.result);
-                else reject(new DataManagementError(reply.code));
+                else
+                    reject(
+                        new DataManagementError(
+                            reply.code,
+                            describeBackupFailure(reply.code) ?? reply.code
+                        )
+                    );
             };
             const reconcile = async () => {
                 if (!pending.has(requestId)) return;
@@ -412,8 +424,9 @@ export function createDataManagementWindow(input: {
                 typeof mode === 'object'
                     ? 'selected'
                     : { full: 'backup', chat_only: 'data', settings_only: 'settings' }[mode];
+            const extension = mode === 'full' ? 'touchai' : 'zip';
             const targetPath = await save({
-                defaultPath: `touchai-${prefix}-${Math.floor(Date.now() / 1000)}.zip`,
+                defaultPath: `touchai-${prefix}-${Math.floor(Date.now() / 1000)}.${extension}`,
                 filters: archiveFilters(mode),
                 title: t('database.backup.dialog.exportTitle'),
             });
@@ -432,9 +445,11 @@ export function createDataManagementWindow(input: {
             requireSettings();
             if (!sourcePath) return null;
             if (typeof sourcePath !== 'string') throw unavailable();
-            const scope = sourcePath.toLowerCase().endsWith('.db')
-                ? 'full'
-                : modeSchema.parse(await request({ operation: 'scope', sourcePath }));
+            const normalizedPath = sourcePath.toLowerCase();
+            const scope =
+                normalizedPath.endsWith('.db') || normalizedPath.endsWith('.touchai')
+                    ? 'full'
+                    : modeSchema.parse(await request({ operation: 'scope', sourcePath }));
             return { path: sourcePath, scope };
         },
         async importDatabase(mode, onProgress, selectedPath) {

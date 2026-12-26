@@ -1,0 +1,41 @@
+{
+    "manifestVersion": 1,
+    "id": "org.example.selected-files",
+    "name": "Selected files 229",
+    "version": "1.0.0",
+    "hostApi": "^1.0.0",
+    "runtime": {
+        "kind": "html"
+    },
+    "data": {
+        "schemaVersion": 1
+    },
+    "permissions": ["files:read"],
+    "contributes": {
+        "entries": [
+            {
+                "id": "main",
+                "title": "Selected files 229",
+                "defaultMode": "standalone_tool",
+                "modes": {
+                    "standalone_tool": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse"
+                    }
+                }
+            }
+        ],
+        "search": [
+            {
+                "id": "open",
+                "entryId": "main",
+                "mode": "standalone_tool",
+                "keywords": ["files229"],
+                "accepts": ["file"]
+            }
+        ]
+    },
+    "requires": {
+        "ui.components": "^1.0.0"
+    }
+}

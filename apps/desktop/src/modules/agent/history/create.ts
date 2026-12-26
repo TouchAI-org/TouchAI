@@ -1,3 +1,5 @@
+import { readMiniappHistoryPart } from '@/types/miniapp/conversation';
+import { isMiniappResultText } from '@/types/miniapp/results';
 import { parseDbDateTimestamp } from '@/utils/date';
 import { withoutImageSettingsPrompt } from '@/utils/imagePrompt';
 import { normalizeString } from '@/utils/text';
@@ -369,10 +371,23 @@ export function createSessionHistory(host: SessionHistoryHost) {
         parts: MessagePartEntity[],
         images: PersistedHistoryEntry['images']
     ): void {
-        for (const part of parts) {
+        for (const [index, part] of parts.entries()) {
+            if (part.type === 'miniapp') {
+                message.parts.push(readMiniappHistoryPart(part));
+                continue;
+            }
             if (part.type === 'text') {
                 if (!part.content) continue;
-                message.parts.push(createTextPart(part.content));
+                if (
+                    parts[index + 1]?.type !== 'miniapp' ||
+                    parts[index + 1]?.content !== part.content
+                )
+                    message.parts.push({
+                        ...createTextPart(part.content),
+                        ...(isMiniappResultText(part.data)
+                            ? { presentation: 'plain' as const }
+                            : {}),
+                    });
                 message.content += part.content;
             } else if (part.type === 'attachment' && images.has(part.sort_order)) {
                 message.parts.push({

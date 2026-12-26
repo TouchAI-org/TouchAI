@@ -47,6 +47,7 @@
         /** Dashed mean line. */
         showAverage?: boolean;
         emptyLabel?: string;
+        appearance?: 'default' | 'reply';
     }
 
     const props = withDefaults(defineProps<Props>(), {
@@ -56,9 +57,12 @@
         legend: undefined,
         showAverage: true,
         emptyLabel: undefined,
+        appearance: 'default',
     });
 
     defineOptions({ name: 'BarChart' });
+
+    const reply = computed(() => props.appearance === 'reply');
 
     const PALETTE = [
         'var(--color-chart-1)',
@@ -173,7 +177,7 @@
     let entryFrame = 0;
 
     onMounted(() => {
-        if (reducedMotion.value) return;
+        if (reply.value || reducedMotion.value) return;
         // Wait a frame before enabling the transition, so the first paint does
         // not animate from 0.
         entryFrame = requestAnimationFrame(() => {
@@ -214,6 +218,10 @@
         activeIndex.value = null;
     }
 
+    function onFocus(): void {
+        if (reply.value && props.data.length > 0) activeIndex.value = props.data.length - 1;
+    }
+
     function onKeydown(event: KeyboardEvent): void {
         if (props.data.length === 0) return;
         const current = activeIndex.value ?? props.data.length - 1;
@@ -249,7 +257,9 @@
         };
     });
 
-    const labelIndexes = computed(() => fittingLabels(props.data.length, VIEW_WIDTH));
+    const labelIndexes = computed(() =>
+        fittingLabels(props.data.length, reply.value ? 252 : VIEW_WIDTH)
+    );
 
     function axisLabelOf(datum: Datum): string {
         return datum.axisLabel ?? datum.label;
@@ -290,9 +300,23 @@
             <span class="text-xs text-text-tertiary">{{ emptyLabel }}</span>
         </div>
 
-        <div v-else class="relative flex gap-2">
+        <div
+            v-else
+            class="relative flex gap-2"
+            :style="reply ? { height: `${height}px` } : undefined"
+        >
+            <div v-if="reply" class="visual-reply-chart-axis" aria-hidden="true">
+                <span
+                    v-for="tick in tickValues"
+                    :key="tick"
+                    :style="{ bottom: `${(tick / max) * 100}%` }"
+                >
+                    {{ formatTick(tick) }}
+                </span>
+            </div>
             <!-- 纵轴刻度放在图外，与折线图、构成环一致 -->
             <div
+                v-else
                 class="flex w-9 shrink-0 flex-col justify-between text-right text-3xs text-text-tertiary tabular-nums"
                 :style="{
                     height: `${height}px`,
@@ -309,14 +333,56 @@
             <div
                 ref="plotRef"
                 class="min-w-0 flex-1 outline-none"
+                :class="reply ? 'visual-reply-chart-plot' : undefined"
                 tabindex="0"
                 role="application"
                 :aria-label="label"
                 @pointermove="onPointerMove"
                 @pointerleave="onPointerLeave"
                 @keydown="onKeydown"
+                @focus="onFocus"
+                @blur="reply && onPointerLeave()"
             >
+                <div
+                    v-if="reply"
+                    class="visual-reply-chart-grid"
+                    :style="{ backgroundSize: `100% ${100 / (tickValues.length - 1)}%` }"
+                    aria-hidden="true"
+                />
+                <div v-if="reply" class="visual-reply-chart-columns" role="img" :aria-label="label">
+                    <div
+                        v-for="(datum, index) in data"
+                        :key="datum.key"
+                        class="visual-reply-chart-column"
+                        :data-active="activeIndex === index"
+                    >
+                        <div class="visual-reply-bar-track" aria-hidden="true">
+                            <span
+                                v-for="line in visible"
+                                :key="line.key"
+                                class="visual-reply-bar"
+                                :style="{
+                                    height: `${(Math.max(0, datum.values[line.key] ?? 0) / max) * 100}%`,
+                                    backgroundColor:
+                                        visible.length === 1 &&
+                                        (activeIndex === index ||
+                                            (activeIndex === null && index === data.length - 1))
+                                            ? 'var(--color-visual-reply-text)'
+                                            : colorOf(line, series.indexOf(line)),
+                                }"
+                            />
+                        </div>
+                        <span
+                            v-if="labelIndexes.includes(index)"
+                            class="visual-reply-bar-label"
+                            aria-hidden="true"
+                        >
+                            {{ axisLabelOf(datum) }}
+                        </span>
+                    </div>
+                </div>
                 <svg
+                    v-else
                     :viewBox="`0 0 ${VIEW_WIDTH} ${height}`"
                     :height="height"
                     class="block w-full overflow-visible"
@@ -428,10 +494,18 @@
                 <TooltipContent
                     v-if="activeDatum"
                     side="top"
-                    class="pointer-events-none"
+                    :class="[
+                        'pointer-events-none',
+                        reply &&
+                            'border border-visual-reply-border bg-visual-reply-control text-visual-reply-text',
+                    ]"
+                    :role="reply ? 'status' : undefined"
                     data-testid="bar-chart-tooltip"
                 >
-                    <div class="mb-1 text-caption font-medium text-text-heading">
+                    <div
+                        class="mb-1 text-caption font-medium"
+                        :class="reply ? 'text-visual-reply-text' : 'text-text-heading'"
+                    >
                         {{ activeDatum.label }}
                     </div>
                     <div class="space-y-0.5">
@@ -445,10 +519,16 @@
                                 :style="{ backgroundColor: colorOf(line, series.indexOf(line)) }"
                                 aria-hidden="true"
                             />
-                            <span class="min-w-0 flex-1 truncate text-text-secondary">
+                            <span
+                                class="min-w-0 flex-1 truncate"
+                                :class="reply ? 'text-visual-reply-muted' : 'text-text-secondary'"
+                            >
                                 {{ line.label }}
                             </span>
-                            <span class="shrink-0 text-text-heading tabular-nums">
+                            <span
+                                class="shrink-0 tabular-nums"
+                                :class="reply ? 'text-visual-reply-text' : 'text-text-heading'"
+                            >
                                 {{ formatValue(activeDatum.values[line.key] ?? 0) }}
                             </span>
                         </div>
@@ -460,7 +540,10 @@
                         <span class="text-text-tertiary">
                             {{ t('settings.usage.chart.total') }}
                         </span>
-                        <span class="text-text-heading tabular-nums">
+                        <span
+                            class="tabular-nums"
+                            :class="reply ? 'text-visual-reply-text' : 'text-text-heading'"
+                        >
                             {{ formatValue(activeIndex === null ? 0 : (totals[activeIndex] ?? 0)) }}
                         </span>
                     </div>

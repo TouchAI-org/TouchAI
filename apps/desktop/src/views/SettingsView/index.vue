@@ -73,6 +73,10 @@
         'built-in-tools',
         () => import('./components/BuiltInTools/index.vue')
     );
+    const MiniappsView = defineSectionView(
+        'miniapps',
+        () => import('./components/Miniapps/index.vue')
+    );
     const ComputerUseView = defineSectionView(
         'computer-use',
         () => import('./components/ComputerUse/index.vue')
@@ -125,6 +129,10 @@
         'built-in-tools': {
             component: BuiltInToolsView,
         },
+        miniapps: {
+            component: MiniappsView,
+            scrollable: true,
+        },
         'computer-use': {
             component: ComputerUseView,
             scrollable: true,
@@ -173,6 +181,7 @@
         'SettingsPrivacyFilterSection',
         'SettingsBrowserSection',
         'SettingsMcpToolsSection',
+        'SettingsMiniappsSection',
         'SettingsSkillsSection',
         'SettingsDataManagementSection',
     ];

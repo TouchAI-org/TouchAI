@@ -12,7 +12,11 @@
                 "clipboard-paste.e2e.js",
                 "product-font.e2e.js"
             ],
-            "isolated": ["data-management-integrity.e2e.js"]
+            "isolated": [
+                "data-management-integrity.e2e.js",
+                "miniapp-configuration.e2e.js",
+                "miniapp-search-files.e2e.js"
+            ]
         },
         {
             "shared": [
@@ -23,7 +27,12 @@
                 "app-start.e2e.js",
                 "attachment-preview.e2e.js"
             ],
-            "isolated": ["agent-tools.e2e.js", "agent-core.e2e.js", "model-setup.e2e.js"]
+            "isolated": [
+                "agent-tools.e2e.js",
+                "agent-core.e2e.js",
+                "model-setup.e2e.js",
+                "miniapp-authoring.e2e.js"
+            ]
         },
         {
             "shared": [
@@ -34,7 +43,12 @@
                 "prompt-compose.e2e.js",
                 "search-text-layout.e2e.js"
             ],
-            "isolated": ["data-management.e2e.js", "data-management-interactions.e2e.js"]
+            "isolated": [
+                "data-management.e2e.js",
+                "data-management-interactions.e2e.js",
+                "miniapp-ai-lifecycle.e2e.js",
+                "miniapp-restore.e2e.js"
+            ]
         }
     ]
 }

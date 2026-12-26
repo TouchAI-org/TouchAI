@@ -34,6 +34,7 @@ struct BundledTarget {
 
 fn main() {
     generate_database_embedded_assets().expect("failed to generate embedded database assets");
+    generate_miniapp_ui().expect("failed to compile shared Miniapp UI");
     prepare_bundled("rtk").expect("failed to prepare bundled rtk");
     prepare_bundled("rg").expect("failed to prepare bundled ripgrep");
 
@@ -62,6 +63,36 @@ fn main() {
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }
 
+fn generate_miniapp_ui() -> Result<(), Box<dyn std::error::Error>> {
+    for path in [
+        "../scripts/miniapp-ui.mjs",
+        "../src/components/miniapps/ui.ts",
+        "../src/components/miniapps/ui.css",
+        "../src/components/miniapps/themeTokens.ts",
+        "../src/components/ui",
+        "../src/lib/utils.ts",
+        "../src/utils/autoHideScrollbars.ts",
+        "../src/styles",
+        "../package.json",
+        "../../../pnpm-lock.yaml",
+    ] {
+        emit_rerun_if_changed(Path::new(path))?;
+    }
+    let output = PathBuf::from(std::env::var("OUT_DIR")?).join("miniapp-ui.js");
+    let result = std::process::Command::new("node")
+        .arg("../scripts/miniapp-ui.mjs")
+        .arg(&output)
+        .output()?;
+    if !result.status.success() {
+        return Err(format!(
+            "Miniapp UI build failed: {}",
+            String::from_utf8_lossy(&result.stderr)
+        )
+        .into());
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "windows")]
 fn configure_windows_common_controls_manifest() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_path = PathBuf::from("windows-common-controls.manifest").canonicalize()?;
@@ -74,6 +105,12 @@ fn configure_windows_common_controls_manifest() -> Result<(), Box<dyn std::error
     println!("cargo:rustc-link-arg=/MANIFESTUAC:NO");
     println!(
         "cargo:rustc-link-arg=/MANIFESTINPUT:{}",
+        manifest_path.display()
+    );
+    // The opt-in native Miniapp acceptance executable uses the same GUI APIs.
+    println!("cargo:rustc-link-arg-examples=/MANIFEST:EMBED");
+    println!(
+        "cargo:rustc-link-arg-examples=/MANIFESTINPUT:{}",
         manifest_path.display()
     );
 

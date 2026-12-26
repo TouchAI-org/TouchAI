@@ -4,6 +4,47 @@ use common::{build_test_app, invoke_command_err, invoke_command_ok, TestAppOptio
 use serde_json::json;
 
 #[test]
+fn user_given_a_host_lifetime_write_when_a_later_statement_fails_then_the_entire_batch_rolls_back_and_a_later_batch_commits(
+) {
+    let app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
+    let insert = json!({
+        "sql":"INSERT INTO sessions (id,session_id,title,model) VALUES (1001,'unload-229','Saved','test')",
+        "method":"run"
+    });
+    let failed = invoke_command_err(
+        &app.main_webview,
+        "database_batch",
+        json!({"atomic":true,"requests":[insert.clone(),insert.clone()]}),
+    );
+    assert!(failed.as_str().unwrap().contains("UNIQUE"));
+    let read = json!({"sql":"SELECT title FROM sessions WHERE id=1001","method":"all"});
+    let rows: serde_json::Value = invoke_command_ok(
+        &app.main_webview,
+        "database_query",
+        json!({"request":read.clone()}),
+    );
+    assert_eq!(rows["rows"], json!([]));
+    let committed: serde_json::Value = invoke_command_ok(
+        &app.main_webview,
+        "database_batch",
+        json!({"atomic":true,"requests":[insert,read.clone()]}),
+    );
+    assert_eq!(committed[0]["rowsAffected"], 1);
+    assert_eq!(committed[1]["rows"], json!([{"title":"Saved"}]));
+    let rows: serde_json::Value =
+        invoke_command_ok(&app.main_webview, "database_query", json!({"request":read}));
+    assert_eq!(rows["rows"], json!([{"title":"Saved"}]));
+    assert!(invoke_command_err(
+        &app.main_webview,
+        "database_batch",
+        json!({"atomic":true,"requests":[{"sql":"COMMIT","method":"run"}]}),
+    )
+    .as_str()
+    .unwrap()
+    .contains("Top-level"));
+}
+
+#[test]
 fn database_query_returns_rows_from_sqlite_runtime() {
     let test_app = build_test_app(TestAppOptions::with_database_runtime()).expect("test app");
 

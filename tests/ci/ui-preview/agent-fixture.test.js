@@ -7,7 +7,11 @@ import { pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgentFixture } from '../../../apps/desktop/e2e-tests/test/support/agent-fixture.js';
+import {
+    createAgentFixture,
+    E2E_GLOBAL_SHORTCUT,
+    seedIsolatedDatabase,
+} from '../../../apps/desktop/e2e-tests/test/support/agent-fixture.js';
 import { createMcpFixture } from '../../../apps/desktop/e2e-tests/test/support/mcp-fixture.js';
 import {
     createModelProvider,
@@ -76,6 +80,23 @@ describe('user runs isolated native agent regressions', () => {
         expect(fixture.query("SELECT value FROM settings WHERE key='global_shortcut'")).toEqual([
             { value: 'Ctrl+Alt+Shift+F11' },
         ]);
+    });
+
+    it('user starts an isolated desktop database then gets the dedicated global shortcut', () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'touchai-settings-fixture-'));
+        cleanups.push(() => fs.rmSync(directory, { recursive: true, force: true }));
+        const databasePath = path.join(directory, 'data', 'touchai.db');
+
+        seedIsolatedDatabase(databasePath);
+
+        const database = new DatabaseSync(databasePath, { readOnly: true });
+        try {
+            expect(
+                database.prepare("SELECT value FROM settings WHERE key = 'global_shortcut'").all()
+            ).toEqual([{ value: E2E_GLOBAL_SHORTCUT }]);
+        } finally {
+            database.close();
+        }
     });
 
     it('user gets a current isolated database when the native fixture starts', async () => {

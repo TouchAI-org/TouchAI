@@ -10,6 +10,7 @@ import { setLocale, t } from '@/i18n';
 import { messages } from '@/i18n/messages';
 
 const fullFilterKey = 'database.backup.dialog.fullFilterName';
+const miniappFilterKey = 'miniapp.backup.filter';
 let fixture: Awaited<ReturnType<typeof createDataManagementWindowFixture>>;
 let databaseBackup: DataManagementApi;
 beforeEach(async () => {
@@ -60,10 +61,13 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
         expect(messages[strings.locale][fullFilterKey]).toBeTruthy();
         expect(t(fullFilterKey)).toBe(messages[strings.locale][fullFilterKey]);
         expect(t(fullFilterKey)).not.toBe(fullFilterKey);
+        expect(messages[strings.locale][miniappFilterKey]).toBeTruthy();
+        expect(t(miniappFilterKey)).not.toBe(miniappFilterKey);
         expect(getLastTauriInvokeCall('plugin:dialog|save')?.payload).toEqual({
             options: expect.objectContaining({
                 title: strings.exportTitle,
                 filters: [
+                    { name: t(miniappFilterKey), extensions: ['touchai'] },
                     { name: t(fullFilterKey), extensions: ['zip'] },
                     { name: strings.filterName, extensions: ['db'] },
                 ],
@@ -73,6 +77,17 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
             [strings.exporting, undefined],
             [strings.exported, 100],
         ]);
+    });
+
+    it('user exports Miniapp data when saving a full .touchai backup', async () => {
+        mockTauriCommand('plugin:dialog|save', 'D:/complete.touchai');
+        mockTauriCommand('miniapp_export_backup', undefined);
+
+        await databaseBackup.exportDatabase();
+
+        expect(getLastTauriInvokeCall('miniapp_export_backup')?.payload).toEqual({
+            targetPath: 'D:/complete.touchai',
+        });
     });
 
     it('user sees translated filters and progress when importing', async () => {
@@ -86,6 +101,7 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
             options: {
                 title: strings.importTitle,
                 filters: [
+                    { name: t(miniappFilterKey), extensions: ['touchai'] },
                     { name: t(fullFilterKey), extensions: ['zip'] },
                     { name: strings.filterName, extensions: ['db'] },
                 ],
@@ -97,6 +113,20 @@ describe.each(locales)('given a user manages data backups in $locale', (strings)
             [strings.importing, undefined],
             [strings.imported, 100],
         ]);
+    });
+
+    it('user restores Miniapps when importing a .touchai backup', async () => {
+        mockTauriCommand('plugin:dialog|open', 'D:/complete.touchai');
+        mockTauriCommand('miniapp_import_backup', undefined);
+
+        const selected = await databaseBackup.selectImport();
+
+        expect(selected).toEqual({ path: 'D:/complete.touchai', scope: 'full' });
+        await databaseBackup.importDatabase('full', undefined, selected?.path);
+
+        expect(getLastTauriInvokeCall('miniapp_import_backup')?.payload).toEqual({
+            request: { sourcePath: 'D:/complete.touchai', mode: 'full' },
+        });
     });
 
     it('user gets a recognizable cancellation when dismissing the save dialog', async () => {

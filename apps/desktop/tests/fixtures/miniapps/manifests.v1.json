@@ -1,0 +1,3409 @@
+{
+    "cases": [
+        {
+            "name": "minimal valid package",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "npm compound and alternative ranges",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": ">=1.0.0 <2.0.0 || ^3.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "npm hyphen range",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "1.0 - 1.9",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "optional service absent",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "optional": {
+                    "theme.tokens": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "required service absent",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "requires": {
+                    "missing.service": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": false
+        },
+        {
+            "name": "future host",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^2.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": false
+        },
+        {
+            "name": "prerelease host range",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "1.0.0-beta.1",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": false
+        },
+        {
+            "name": "invalid range",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "banana",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "unknown root field",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "shell": true
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "noncanonical version",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "v1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "unknown permission",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["shell:execute"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "duplicate permissions",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["storage:app", "storage:app"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "ambiguous dependencies",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "requires": {
+                    "abc": "*"
+                },
+                "optional": {
+                    "abc": "*"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "duplicate entry",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        },
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "missing default surface",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "desktop_widget",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "unknown surface option",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "visible": true
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "null parameters",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": null
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "unknown search target",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "absent",
+                            "mode": "standalone_tool",
+                            "keywords": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "trimmed title",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": " Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "non BMP title within codepoint limit",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "title over codepoint limit",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "unsafe resource ../index.html",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "../index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["../index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "unsafe resource NUL.html",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "NUL.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["NUL.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "unsafe resource COM¹.html",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "COM¹.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["COM¹.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "unsafe resource é.html",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "é.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["é.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "unsafe resource a/index.html?x",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "a/index.html?x",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["a/index.html?x"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "case collision",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html", "Index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "valid parameters",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "value": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "value": "ok"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "invalid parameter schema",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": true
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "version build metadata is not canonical",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0+build",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "version components must be safe integers",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "9007199254740992.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "maximum safe version component",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "9007199254740991.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "large numeric prerelease remains valid",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0-99999999999999999",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "BOM and space at a title boundary",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "﻿ Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": true
+        },
+        {
+            "name": "next line is not ECMAScript trim whitespace",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "scoped public HTTPS origin",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "network origin without permission",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "permissions": []
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://*.example.com",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://*.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin http://api.example.com",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["http://api.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com/",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com/"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://user:pass@api.example.com",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://user:pass@api.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://localhost",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://localhost"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://127.0.0.1",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://127.0.0.1"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://[::1]",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://[::1]"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com:443",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com:443"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com:8443",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com:8443"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://API.example.com",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://API.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com/path",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com/path"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com?query",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com?query"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.local",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.local"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.example.com.",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com."]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.home.arpa",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.home.arpa"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "refused network origin https://api.onion",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.onion"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "duplicate network origins",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "network": {
+                    "origins": ["https://api.example.com", "https://api.example.com"]
+                },
+                "permissions": ["network:request"]
+            },
+            "files": ["index.html"],
+            "valid": false,
+            "compatible": false
+        },
+        {
+            "name": "declared background monitor",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "monitor missing background permission",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor faster than minimum interval",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 59,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor with undeclared endpoint parameter",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "missing",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor alert without notification permission",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor invalid pointer escape",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price~2",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor numeric comparison on a string",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/price",
+                                    "operator": "gte",
+                                    "parameter": "endpoint",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "monitor Unicode JSON pointer",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "local.demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "contributes": {
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Demo",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "endpoint": {
+                                            "type": "string"
+                                        },
+                                        "threshold": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": ["endpoint", "threshold"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "monitor": {
+                                "urlParameter": "endpoint",
+                                "intervalSeconds": 60,
+                                "alert": {
+                                    "pointer": "/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+                                    "operator": "gte",
+                                    "parameter": "threshold",
+                                    "message": "Threshold reached"
+                                }
+                            }
+                        }
+                    ]
+                },
+                "permissions": ["network:request", "monitors:run", "notifications:send"],
+                "network": {
+                    "origins": ["https://api.example.com"]
+                },
+                "requires": {
+                    "monitor.read": "^1.0.0"
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "declared settings and inert namespaced extensions",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "reserved host extension namespace",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.touchai.catalog": {}
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "non namespaced extension key",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "catalog": {}
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "extension metadata cannot declare top level capabilities",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                },
+                "hostCapabilities": ["shell"]
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "settings schema rejects remote references",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "$ref": "https://example.com/schema"
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "settings defaults must satisfy field types",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": "42",
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        },
+        {
+            "name": "incomplete settings defaults remain configurable",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {}
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "unknown inert permission metadata gives no authority",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": [],
+                "extensions": {
+                    "org.example.catalog": {
+                        "category": "counter",
+                        "tags": ["configuration", "three surfaces"],
+                        "permissions": ["shell"]
+                    }
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": true,
+            "compatible": true
+        },
+        {
+            "name": "extension namespaces are bounded",
+            "manifest": {
+                "manifestVersion": 1,
+                "id": "org.example.configurable-counter",
+                "name": "Configurable extension 229",
+                "version": "1.0.0",
+                "hostApi": "^1.0.0",
+                "runtime": {
+                    "kind": "html"
+                },
+                "data": {
+                    "schemaVersion": 1
+                },
+                "permissions": ["configuration:read", "storage:instance", "surface:open"],
+                "extensions": {
+                    "org.example.extension-0": {},
+                    "org.example.extension-1": {},
+                    "org.example.extension-2": {},
+                    "org.example.extension-3": {},
+                    "org.example.extension-4": {},
+                    "org.example.extension-5": {},
+                    "org.example.extension-6": {},
+                    "org.example.extension-7": {},
+                    "org.example.extension-8": {},
+                    "org.example.extension-9": {},
+                    "org.example.extension-10": {},
+                    "org.example.extension-11": {},
+                    "org.example.extension-12": {},
+                    "org.example.extension-13": {},
+                    "org.example.extension-14": {},
+                    "org.example.extension-15": {},
+                    "org.example.extension-16": {}
+                },
+                "contributes": {
+                    "settings": {
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "currency": {
+                                    "type": "string",
+                                    "title": "Display currency",
+                                    "enum": ["CNY", "USD"]
+                                },
+                                "target": {
+                                    "type": "integer",
+                                    "title": "Target",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                },
+                                "compact": {
+                                    "type": "boolean",
+                                    "title": "Compact"
+                                }
+                            },
+                            "required": ["currency", "target", "compact"]
+                        },
+                        "defaults": {
+                            "currency": "CNY",
+                            "target": 10,
+                            "compact": false
+                        }
+                    },
+                    "entries": [
+                        {
+                            "id": "main",
+                            "title": "Configurable extension 229",
+                            "defaultMode": "standalone_tool",
+                            "modes": {
+                                "standalone_tool": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse"
+                                },
+                                "desktop_widget": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "reuse",
+                                    "sizePresets": ["square-small", "square-medium"]
+                                },
+                                "conversation_app": {
+                                    "entry": "index.html",
+                                    "instancePolicy": "per_invocation"
+                                }
+                            },
+                            "parameters": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fixedLabel": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "defaults": {
+                                    "fixedLabel": "Original invocation"
+                                }
+                            }
+                        }
+                    ],
+                    "search": [
+                        {
+                            "id": "open",
+                            "entryId": "main",
+                            "mode": "standalone_tool",
+                            "keywords": ["configuration229"],
+                            "accepts": []
+                        }
+                    ]
+                }
+            },
+            "files": ["index.html"],
+            "valid": false
+        }
+    ]
+}

@@ -1,3 +1,4 @@
+import { installTestMiniapps } from '@tests/utils/miniappHost';
 import { mockTauriCommand } from '@tests/utils/tauri';
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ import type { SearchSurfacePreparationControllerOptions } from '@/views/SearchVi
 import { useTestPrivacyApi } from '../utils/privacyApi';
 
 useTestPrivacyApi();
+installTestMiniapps();
 
 const {
     askUserState,

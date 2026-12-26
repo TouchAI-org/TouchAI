@@ -12,3 +12,4 @@ export { normalizePastedPath, resolvePastedPathAttachment } from './pastedPath.i
 export { createClickRanking } from './ranking.io';
 export { SearchProviderRegistry, SearchSession } from './registry';
 export { createSkillSearchProvider } from './skills';
+export { awaitSearch } from './snapshot';

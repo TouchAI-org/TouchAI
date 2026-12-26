@@ -17,6 +17,7 @@ import type {
 } from '../contracts/builtin';
 
 const RISK_LEVELS: Record<BuiltInToolId, 'low' | 'medium' | 'high'> = {
+    miniapp: 'medium',
     activate_skill: 'medium',
     bash: 'high',
     file_search: 'low',
@@ -38,6 +39,7 @@ const RISK_LEVELS: Record<BuiltInToolId, 'low' | 'medium' | 'high'> = {
 function executionContext(scope: ToolInvocationScope): BaseBuiltInToolExecutionContext {
     if (!scope.callId) throw new Error('TOOL_CALL_ID_MISSING');
     return {
+        sessionId: scope.task?.historyTarget.sessionId,
         callId: scope.callId,
         iteration: scope.iteration,
         signal: scope.signal,

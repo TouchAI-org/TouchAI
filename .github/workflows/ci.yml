@@ -490,6 +490,10 @@ jobs:
                   tar -xzf "$archive" -C "$HOME/.cargo/bin" cargo-llvm-cov
                   cargo llvm-cov --version
 
+            - name: Install shared Miniapp UI dependencies
+              if: needs.changes.outputs.docs_only != 'true'
+              run: pnpm install --frozen-lockfile --filter @touchai/desktop...
+
             - name: Run Rust coverage
               if: needs.changes.outputs.docs_only != 'true'
               run: pnpm test:coverage:rust

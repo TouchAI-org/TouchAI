@@ -9,6 +9,7 @@ import {
 } from '@database/queries/attachments';
 import { getMessageText, syncOutputParts } from '@database/queries/messageParts';
 import { findMessagesBySessionId } from '@database/queries/messages';
+import { persistMiniappReference } from '@database/queries/miniapps';
 import { listSessions, refreshSessionMetadata } from '@database/queries/sessions';
 import { createToolPart, findToolParts, updateToolPart } from '@database/queries/toolParts';
 import { messageParts } from '@database/schema';
@@ -224,6 +225,52 @@ function seedSearch(database: SqliteDatabase) {
 }
 
 describe('when conversations are stored as ordered message parts', () => {
+    it('user given a completed Miniapp checkpoint when inserting twice then one readable reference belongs to its actual conversation', async () => {
+        const database = openDatabase();
+        routeQueriesTo(database);
+        seedSearch(database);
+        const reference = {
+            formatVersion: 1 as const,
+            appId: 'ff7d56e2-10fa-4b21-8df7-e61a05a18230',
+            revisionId: `sha256:${'a'.repeat(64)}`,
+            instanceId: '915d4db7-2065-49fb-9a88-fb197b9d264f',
+            entryId: 'calculator',
+            mode: 'conversation_app' as const,
+            invocationId: 'f8e407c2-d158-4165-8aa3-0941abaf346d',
+            conversationId: 'search',
+            checkpointId: '0c1d9734-594b-41f3-9a86-bfc20af7bf6a',
+            title: 'Loan calculator',
+            parameters: { currency: 'CNY' },
+            fixedBindings: {},
+            schemaVersion: 1,
+        };
+        const saved = await persistMiniappReference(1, reference);
+        expect(await persistMiniappReference(1, reference)).toBe(saved);
+        const rows = await findMessagesBySessionId(1);
+        expect(
+            rows.flatMap((row) => row.parts).filter((part) => part.type === 'miniapp')
+        ).toHaveLength(1);
+        expect(getMessageText(rows[rows.length - 1]!.parts)).toContain('Loan calculator');
+        await expect(
+            persistMiniappReference(1, { ...reference, conversationId: 'other' })
+        ).rejects.toThrow('CONVERSATION_REQUIRED');
+        await expect(
+            persistMiniappReference(1, { ...reference, parameters: { currency: 'USD' } })
+        ).rejects.toThrow('INVOCATION_CONFLICT');
+        expect(
+            database
+                .prepare("SELECT count(*) AS total FROM message_parts WHERE type = 'miniapp'")
+                .get()?.total
+        ).toBe(1);
+        const plan = database
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT p.id FROM messages m JOIN message_parts p ON p.message_id=m.id WHERE m.session_id=? AND p.type='miniapp' AND json_extract(p.data,'$.invocationId')=?"
+            )
+            .all(1, reference.invocationId);
+        expect(plan.map((row) => String(row.detail)).join(' ')).toContain(
+            'messages_session_id_id_idx'
+        );
+    });
     it('user gets tool identifiers stored only inside the part data', async () => {
         const database = openDatabase();
         routeQueriesTo(database);

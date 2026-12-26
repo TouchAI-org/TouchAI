@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Selected files</title>
+    </head>
+    <body>
+        <main id="app"></main>
+        <script>
+            touchai.ui.mount(
+                '#app',
+                ({ h, Button, Input }) =>
+                    () =>
+                        h('div', { class: 'p-4 space-y-2' }, [
+                            h('h1', {}, ['Selected files 229 · 中文']),
+                            h('p', { id: 'status' }, ['Loading']),
+                            h('p', { id: 'selection' }, []),
+                            h('pre', { id: 'contents' }, []),
+                            h(Button, { id: 'release', variant: 'outline' }, () => 'Release files'),
+                        ])
+            );
+
+            (async () => {
+                const files = touchai.input?.files || [];
+                document.getElementById('selection').textContent =
+                    `Selection ${files.length} text ${touchai.input?.text ? 'present' : 'absent'}`;
+                const contents = [];
+                for (const file of files) {
+                    const bytes = [];
+                    let offset = 0;
+                    do {
+                        const chunk = await touchai.files.read({ handle: file.handle, offset });
+                        bytes.push(
+                            ...Uint8Array.from(atob(chunk.data), (char) => char.charCodeAt(0))
+                        );
+                        offset = chunk.nextOffset;
+                    } while (offset !== null);
+                    contents.push(
+                        `${file.name}: ${new TextDecoder().decode(new Uint8Array(bytes))}`
+                    );
+                }
+                document.getElementById('contents').textContent = contents.join('\n');
+                document.getElementById('status').textContent = 'Saved 0';
+                document.getElementById('release').onclick = async () => {
+                    try {
+                        for (const file of files)
+                            await touchai.files.release({ handle: file.handle });
+                        await touchai.files.read({ handle: files[0].handle });
+                        document.getElementById('contents').textContent =
+                            'Unexpected read after release';
+                    } catch (error) {
+                        document.getElementById('contents').textContent =
+                            'Released: ' + error.message;
+                    }
+                };
+            })().catch((error) => (document.getElementById('status').textContent = error.message));
+        </script>
+    </body>
+</html>

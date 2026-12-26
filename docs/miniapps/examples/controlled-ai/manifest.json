@@ -1,0 +1,42 @@
+{
+    "manifestVersion": 1,
+    "id": "local.controlled-ai",
+    "name": "Controlled AI 229",
+    "version": "1.0.0",
+    "hostApi": "^1.0.0",
+    "runtime": {
+        "kind": "html"
+    },
+    "data": {
+        "schemaVersion": 1
+    },
+    "permissions": ["ai:request"],
+    "contributes": {
+        "entries": [
+            {
+                "id": "main",
+                "title": "Controlled AI 229",
+                "defaultMode": "standalone_tool",
+                "modes": {
+                    "standalone_tool": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse"
+                    },
+                    "desktop_widget": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse",
+                        "sizePresets": ["square-small"]
+                    },
+                    "conversation_app": {
+                        "entry": "index.html",
+                        "instancePolicy": "per_invocation"
+                    }
+                }
+            }
+        ],
+        "search": []
+    },
+    "requires": {
+        "ui.components": "^1.0.0"
+    }
+}

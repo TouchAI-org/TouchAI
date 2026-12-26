@@ -50,6 +50,7 @@ pub fn test_builder() -> Builder<MockRuntime> {
         .manage(BuiltInProcessExecutionRegistry::new())
         .manage(AppUpdaterState::default())
         .manage(crate::core::mcp::McpClientManager::new())
+        .manage(crate::core::miniapp_runtime::MiniappRuntime::default())
 }
 
 pub fn attach_test_database_runtime(
@@ -160,3 +161,10 @@ pub fn validate_browser_url_for_tests(raw: &str) -> Result<String, String> {
 
 pub type BrowserStartRequestForTests = crate::core::browser::types::BrowserStartRequest;
 pub type BrowserDescriptorForTests = BrowserDescriptor;
+
+pub use crate::core::miniapp::files::FileSnapshot as MiniappFileSnapshotForTests;
+pub use crate::core::miniapp::management as miniapp_management;
+pub use crate::core::miniapp_runtime::MiniappRuntime as MiniappRuntimeForTests;
+pub use crate::core::miniapp_runtime::{
+    open_window as open_miniapp_window_for_tests, reopen_window as reopen_miniapp_window_for_tests,
+};

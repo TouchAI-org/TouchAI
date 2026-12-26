@@ -1,6 +1,8 @@
 <script setup lang="ts">
     // Copyright (c) 2026. Qian Cheng. Licensed under GPL v3.
 
+    import MiniappLaunchReview from '@components/MiniappLaunchReview.vue';
+    import { useMiniappSearchHost } from '@composables/useMiniappSearchHost';
     import { useMotion } from '@composables/useMotion';
     import { useSessionStatus } from '@composables/useSessionStatus';
     import { storeToRefs } from 'pinia';
@@ -40,6 +42,7 @@
         SessionStatusReminderActionEvent,
     } from '@/app/api/search/events';
     import { AppEvent, eventService } from '@/app/api/search/events';
+    import type { SearchInputKind } from '@/app/api/search/queries';
     import type { QuickShortcutItem } from '@/app/api/search/queries';
     import { resolvePastedPathAttachment } from '@/app/api/search/references';
     import type { ToolApprovalDecisionRequest } from '@/app/api/tools/decisions';
@@ -49,6 +52,7 @@
     import { prepareRegionMask } from '@/components/ui/image-generation/region';
     import { readPngPixelSize } from '@/components/ui/image-generation/regionStrokes';
     import { imagePreviewBoundaryKey } from '@/components/ui/image-preview/useImagePreview';
+    import { registerVisualReplyHost } from '@/components/visualReply/bridge';
     import type { SearchKeybindingActionId, SearchKeybindings } from '@/config/searchKeybindings';
     import {
         SEARCH_SURFACE_EASING,
@@ -289,27 +293,6 @@
         () => quickSearchHandoffLifecycle.state.value === 'closing'
     );
     const quickSearchPanel = ref<QuickSearchHandle>();
-    function captureSearchActivationContext(): Partial<SearchActivationContext> {
-        return {
-            input: searchBar.value?.captureSearchActivationInput?.(),
-            conversation:
-                currentSessionId.value !== null ? { sessionId: currentSessionId.value } : null,
-        };
-    }
-    function handleSearchActionOutcome(outcome: SearchActionOutcome) {
-        const messages = {
-            'requires-conversation': 'search.results.requiresConversation',
-            'requires-permissions': 'search.results.requiresPermissions',
-            unavailable: 'search.results.unavailable',
-            unsupported: 'search.results.unavailable',
-            failed: 'search.results.actionFailed',
-        } as const;
-        if (outcome.status in messages)
-            notify({
-                title: t('search.results.open'),
-                body: t(messages[outcome.status as keyof typeof messages]),
-            });
-    }
     const skillPickerPanel = ref<InstanceType<typeof SkillPickerPanel>>();
     const quickSearchHandoffShell = ref<HTMLElement | null>(null);
     type QuickSearchRevealPhase = 'idle' | 'measuring' | 'open' | 'folding' | 'handoff';
@@ -339,6 +322,51 @@
     let overlaySettleEpoch = 0;
     const quickSearchRevealPending = computed(() => quickSearchRevealPhase.value === 'measuring');
     const surfaceHiding = ref(false);
+    const selectedInputKinds = ref<SearchInputKind[]>([]);
+    const selectedInputVersion = ref(0);
+    const {
+        request: miniappLaunchRequest,
+        resolve: resolveMiniappLaunch,
+        cancel: cancelMiniappLaunch,
+    } = useMiniappSearchHost({
+        ready: viewReady,
+        attachments: () => attachments.value,
+        active: computed(() => !surfaceHiding.value),
+        onError: (error) => {
+            log.warn('[Miniapp] Search or saved-window initialization failed', error);
+            void notify({
+                title: t('settings.miniapps.title'),
+                body: t('miniapp.instances.restoreFailed'),
+            });
+        },
+    });
+    function captureSearchActivationContext(): Partial<SearchActivationContext> {
+        const input = searchBar.value?.captureSearchActivationInput?.();
+        return {
+            input: input?.text !== undefined || input?.files.length ? input : undefined,
+            conversation:
+                currentSessionId.value === null ? null : { sessionId: currentSessionId.value },
+            draftVersion: selectedInputVersion.value,
+        };
+    }
+    function handleActivationInputChange(kinds: SearchInputKind[], version: number) {
+        selectedInputKinds.value = kinds;
+        selectedInputVersion.value = version;
+    }
+    function handleSearchActionOutcome(outcome: SearchActionOutcome) {
+        const messages = {
+            'requires-conversation': 'search.results.requiresConversation',
+            'requires-permissions': 'search.results.requiresPermissions',
+            unavailable: 'search.results.unavailable',
+            unsupported: 'search.results.unavailable',
+            failed: 'search.results.actionFailed',
+        } as const;
+        if (outcome.status in messages)
+            void notify({
+                title: t('search.results.open'),
+                body: t(messages[outcome.status as keyof typeof messages]),
+            });
+    }
 
     const {
         active: isDragging,
@@ -429,9 +457,7 @@
     type E2eAskUserRequest =
         | { kind: 'confirm'; options: AskUserConfirmOptions }
         | { kind: 'approval'; payload: ToolApprovalDecisionRequest };
-    const widgetBridgeWindow = window as Window & {
-        sendPrompt?: (text: string) => void;
-        openLink?: (url: string) => void;
+    const e2eBridgeWindow = window as Window & {
         __TOUCHAI_E2E__?: {
             openSettingsWindow: () => Promise<void>;
             setSearchQuery: (text: string) => void;
@@ -458,6 +484,7 @@
             getSessionExpandDebug?: () => { events: unknown[] } | null;
         };
     };
+    let disposeVisualReplyHost: (() => void) | null = null;
     const searchInteractionContext = createSearchInteractionContext();
     const searchEntryPolicy = createSearchEntryPolicy();
     const suppressQuickSearchAutoOpenOnce = ref(false);
@@ -1203,6 +1230,7 @@
         useQuickSearchCoordinator({
             queryText,
             attachments,
+            selectedInputKinds,
             sessionHistory,
             cursorContext,
             modelOverride,
@@ -2004,7 +2032,7 @@
             const dragCancelled = cancelSearchPanelDragging();
             return resizeCancelled || dragCancelled;
         },
-        viewReady,
+        viewReady: computed(() => viewReady.value && !miniappLaunchRequest.value),
         searchKeybindings,
         queryText,
         attachments,
@@ -2261,7 +2289,11 @@
     }
 
     async function handlePagePaste(event: ClipboardEvent) {
-        if (event.target instanceof Element && event.target.closest('[data-image-controls]'))
+        if (
+            event.target instanceof Element &&
+            (event.target.closest('[data-image-controls]') ||
+                event.target.closest('[data-testid="miniapp-launch-review"]'))
+        )
             return;
         if (pendingToolApproval.value) {
             event.preventDefault();
@@ -3058,7 +3090,7 @@
     }
 
     // Fixtures come from the test runner so production holds no synthetic search results.
-    const e2eSearchFixture = ref<{ query: string; results: QuickShortcutItem[] } | null>(null);
+    let e2eSearchFixture: { query: string; results: QuickShortcutItem[] } | null = null;
 
     async function installE2eBridge() {
         if (searchViewListenersDisposed || !(await isE2eTestMode())) {
@@ -3068,7 +3100,7 @@
             return;
         }
 
-        widgetBridgeWindow.__TOUCHAI_E2E__ = {
+        e2eBridgeWindow.__TOUCHAI_E2E__ = {
             async openSettingsWindow() {
                 await searchWindow.openSettingsWindow();
             },
@@ -3089,7 +3121,7 @@
                 });
             },
             getQuickSearchFallbackResults(query: string) {
-                const fixture = e2eSearchFixture.value;
+                const fixture = e2eSearchFixture;
                 return fixture?.query.trim().toLowerCase() === query.trim().toLowerCase()
                     ? fixture.results.map((item) => ({ ...item }))
                     : [];
@@ -3098,7 +3130,7 @@
             resizeWindowHeight: searchWindow.resizeWindowHeight,
             resetSearchWindowBounds: searchWindow.resetSearchWindowBounds,
             setSearchFixture(query: string, results: QuickShortcutItem[]) {
-                e2eSearchFixture.value = { query, results };
+                e2eSearchFixture = { query, results };
             },
             async setConversation(messages: SessionMessage[]) {
                 sessionHistory.value = messages;
@@ -3215,7 +3247,7 @@
         };
     }
 
-    function handleWidgetSendPrompt(text: string) {
+    function handleVisualReplySendPrompt(text: string) {
         const normalizedText = text.trim();
         if (!normalizedText) {
             return;
@@ -3226,17 +3258,17 @@
             return;
         }
 
-        const widgetSnapshot = createInputHistorySnapshot({
+        const visualReplySnapshot = createInputHistorySnapshot({
             text: normalizedText,
             attachments: [],
             excludeFromHistory: true,
         });
-        void submitSearchQuery(normalizedText, widgetSnapshot, undefined, {
+        void submitSearchQuery(normalizedText, visualReplySnapshot, undefined, {
             preserveComposerDraft: true,
         });
     }
 
-    function handleWidgetOpenLink(url: string) {
+    function handleVisualReplyOpenLink(url: string) {
         const normalizedUrl = url.trim();
         if (!normalizedUrl) {
             return;
@@ -3447,9 +3479,26 @@
     watch(
         activeOverlay,
         () => {
+            if (activeOverlay.value !== 'none') cancelMiniappLaunch();
             overlayRequiredViewportHeight.value = null;
         },
         { flush: 'sync' }
+    );
+
+    watch(
+        miniappLaunchRequest,
+        async (request) => {
+            if (request) await hideAllOverlays(false);
+            await nextTick();
+            if (!searchViewListenersDisposed) scheduleContentMeasurement();
+        },
+        { flush: 'post' }
+    );
+    watch(
+        () => Boolean(askUserStore.current),
+        (active) => {
+            if (active) cancelMiniappLaunch();
+        }
     );
 
     watch(
@@ -3481,8 +3530,10 @@
 
     onMounted(() => {
         searchViewListenersDisposed = false;
-        widgetBridgeWindow.sendPrompt = handleWidgetSendPrompt;
-        widgetBridgeWindow.openLink = handleWidgetOpenLink;
+        disposeVisualReplyHost = registerVisualReplyHost({
+            sendPrompt: handleVisualReplySendPrompt,
+            openLink: handleVisualReplyOpenLink,
+        });
         window.addEventListener('resize', handleSearchWindowResize);
         void startSearchView({
             initializeFirstPaint,
@@ -3512,16 +3563,11 @@
             log.error('[SearchView] Failed to finish search panel resizing:', error);
         });
         searchWindowRegionReporter.dispose();
-        if (widgetBridgeWindow.sendPrompt === handleWidgetSendPrompt) {
-            delete widgetBridgeWindow.sendPrompt;
-        }
+        disposeVisualReplyHost?.();
+        disposeVisualReplyHost = null;
 
-        if (widgetBridgeWindow.openLink === handleWidgetOpenLink) {
-            delete widgetBridgeWindow.openLink;
-        }
-
-        if (widgetBridgeWindow.__TOUCHAI_E2E__) {
-            delete widgetBridgeWindow.__TOUCHAI_E2E__;
+        if (e2eBridgeWindow.__TOUCHAI_E2E__) {
+            delete e2eBridgeWindow.__TOUCHAI_E2E__;
         }
     });
 </script>
@@ -3639,15 +3685,24 @@
                             <div
                                 v-if="
                                     searchViewContentReady &&
-                                    askUserStore.current &&
-                                    sessionHistory.length === 0
+                                    ((askUserStore.current && sessionHistory.length === 0) ||
+                                        (miniappLaunchRequest && !askUserStore.current))
                                 "
                                 ref="askUserArea"
                                 class="composer-overlay"
                                 data-in-flow
                                 :style="{ maxHeight: `${askUserMaxHeight}px` }"
                             >
-                                <AskUserPanel floating :max-height="askUserMaxHeight" />
+                                <AskUserPanel
+                                    v-if="askUserStore.current"
+                                    floating
+                                    :max-height="askUserMaxHeight"
+                                />
+                                <MiniappLaunchReview
+                                    v-if="miniappLaunchRequest && !askUserStore.current"
+                                    :request="miniappLaunchRequest"
+                                    @resolve="resolveMiniappLaunch"
+                                />
                             </div>
                             <div
                                 v-if="viewReady"
@@ -3668,6 +3723,10 @@
                                     :stop-request-confirmation-active="
                                         requestStopConfirmationActive
                                     "
+                                    :disabled="
+                                        Boolean(pendingToolApproval) ||
+                                        Boolean(miniappLaunchRequest)
+                                    "
                                     :query-text="queryText"
                                     :attachments="attachments"
                                     :complete-file="completeFile"
@@ -3686,6 +3745,7 @@
                                     "
                                     @skill-input-active-change="handleSkillInputActiveChange"
                                     @update:query-text="handleQueryTextChange"
+                                    @activation-input-change="handleActivationInputChange"
                                     @attachment-remove-request="handleAttachmentRemoveRequest"
                                     @attachment-restore-request="restoreAttachment"
                                     @model-change="handleModelChange"
@@ -3776,6 +3836,10 @@
                                                         <QuickSearchPanel
                                                             ref="quickSearchPanel"
                                                             :open="quickSearchOpen"
+                                                            :input-kinds="selectedInputKinds"
+                                                            :selection-version="
+                                                                selectedInputVersion
+                                                            "
                                                             :search-query="
                                                                 fileAutocompleteQuery ?? queryText
                                                             "

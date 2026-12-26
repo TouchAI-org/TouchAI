@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>JSON formatter</title>
+        <style>
+            body {
+                margin: 0;
+                padding: 24px;
+                color: #edf1fa;
+                background: #161c2d;
+                font:
+                    15px/1.6 ui-monospace,
+                    monospace;
+            }
+            h1 {
+                margin: 0 0 24px;
+                font-size: 24px;
+                font-weight: 500;
+            }
+            label {
+                display: block;
+                margin-bottom: 8px;
+            }
+            textarea {
+                display: block;
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 120px;
+                padding: 16px;
+                resize: vertical;
+                border: 1px solid #607087;
+                border-radius: 6px;
+                color: inherit;
+                background: #101625;
+                font: inherit;
+            }
+            button {
+                margin: 16px 0;
+                padding: 10px 18px;
+                border: 0;
+                border-radius: 6px;
+                color: #101625;
+                background: #a9d3ee;
+                font: inherit;
+                cursor: pointer;
+            }
+            :focus-visible {
+                outline: 2px solid #a9d3ee;
+                outline-offset: 3px;
+            }
+            pre {
+                margin: 0;
+                padding: 16px;
+                background: #101625;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+            [role='alert'] {
+                color: #ffbdba;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>JSON formatter</h1>
+        <label for="input">JSON input</label>
+        <textarea id="input" spellcheck="false">
+{"name":"TouchAI","surfaces":["tool","widget","conversation"]}</textarea
+        >
+        <button id="format" type="button">Format JSON</button>
+        <p role="alert" id="error" hidden>Enter valid JSON to format it.</p>
+        <pre id="result" aria-live="polite"></pre>
+        <script>
+            document.getElementById('format').addEventListener('click', () => {
+                try {
+                    document.getElementById('result').textContent = JSON.stringify(
+                        JSON.parse(document.getElementById('input').value),
+                        null,
+                        2
+                    );
+                    document.getElementById('error').hidden = true;
+                } catch {
+                    document.getElementById('error').hidden = false;
+                }
+            });
+        </script>
+    </body>
+</html>

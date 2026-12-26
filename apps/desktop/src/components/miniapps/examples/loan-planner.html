@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Loan planner</title>
+        <style>
+            body {
+                margin: 0;
+                padding: 24px;
+                color: var(--touchai-color-text, #282722);
+                background: var(--touchai-color-surface, #fffdf8);
+                font: 16px/1.5 var(--touchai-font-sans, system-ui, sans-serif);
+            }
+            h1 {
+                margin: 0 0 24px;
+                font-size: 24px;
+                font-weight: 600;
+            }
+            form {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+            }
+            label {
+                display: grid;
+                gap: 8px;
+            }
+            input {
+                min-width: 0;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 10px 12px;
+                border: 1px solid var(--touchai-color-border, #d9d7cf);
+                border-radius: var(--touchai-radius-control, 10px);
+                font: inherit;
+                color: inherit;
+                background: transparent;
+            }
+            input:focus-visible {
+                outline: 2px solid var(--touchai-color-focus, #856444);
+            }
+            dl {
+                display: flex;
+                gap: 32px;
+                margin: 24px 0;
+            }
+            dt {
+                color: var(--touchai-color-text-muted, #747065);
+                font-size: 14px;
+            }
+            dd {
+                margin: 4px 0 0;
+            }
+            .result {
+                margin-top: 24px;
+                padding-top: 24px;
+                border-top: 1px solid var(--touchai-color-border, #d9d7cf);
+            }
+            output {
+                display: block;
+                font-size: 32px;
+                font-variant-numeric: tabular-nums;
+            }
+            @media (max-width: 400px) {
+                form {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Loan planner</h1>
+        <form onsubmit="event.preventDefault()">
+            <label>
+                Principal
+                <input id="principal" type="number" min="0" step="1000" value="300000" />
+            </label>
+            <label>
+                Annual rate (%)
+                <input id="rate" type="number" min="0" max="100" step="0.1" value="3.5" />
+            </label>
+        </form>
+        <dl>
+            <div>
+                <dt>Currency</dt>
+                <dd id="currency"></dd>
+            </div>
+            <div>
+                <dt>Fixed term</dt>
+                <dd id="term"></dd>
+            </div>
+        </dl>
+        <div class="result">
+            <div>Monthly payment</div>
+            <output id="payment" aria-live="polite"></output>
+        </div>
+        <script>
+            const parameters = window.touchai?.parameters ?? { currency: 'CNY', termMonths: 360 };
+            const currency = parameters.currency;
+            const months = parameters.termMonths;
+            const principal = document.getElementById('principal');
+            const rate = document.getElementById('rate');
+            document.getElementById('currency').textContent = currency;
+            document.getElementById('term').textContent = `${months} months`;
+            function calculate() {
+                const amount = principal.valueAsNumber;
+                const monthlyRate = rate.valueAsNumber / 1200;
+                const valid =
+                    Number.isFinite(amount) &&
+                    Number.isFinite(monthlyRate) &&
+                    amount > 0 &&
+                    monthlyRate >= 0;
+                const payment =
+                    monthlyRate === 0
+                        ? amount / months
+                        : (amount * monthlyRate) / (1 - (1 + monthlyRate) ** -months);
+                document.getElementById('payment').textContent = valid
+                    ? new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
+                          payment
+                      )
+                    : 'Enter a valid principal and rate';
+            }
+            document.addEventListener('input', calculate);
+            calculate();
+        </script>
+    </body>
+</html>

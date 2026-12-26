@@ -1,14 +1,17 @@
 import { createAgentWindowFixture } from '@tests/utils/agentWindow';
 import { createMainViewClients } from '@tests/utils/mainViewClients';
 import { installProductAnalytics } from '@tests/utils/productAnalytics';
+import { createTestSearchHost } from '@tests/utils/searchHost';
 import { installSearchSurfaceBoundary } from '@tests/utils/searchSurface';
 import { installSkillCommands } from '@tests/utils/skills';
 import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
+import { EditorContent } from '@tiptap/vue-3';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SessionMessage } from '@/app/api/agent/history';
+import { createInputHistorySnapshot, type SessionMessage } from '@/app/api/agent/history';
+import { searchApiKey } from '@/app/api/search/queries';
 import { AppEvent, eventService } from '@/app/workflows/windows/events';
 import type { QuickShortcutItem } from '@/platform/native';
 import SearchBar from '@/views/SearchView/components/SearchBar/index.vue';
@@ -69,6 +72,12 @@ beforeEach(async () => {
         return { rows, rowsAffected: 0, lastInsertId: null };
     });
     mockTauriCommand('get_runtime_info', { isE2eTestMode: true });
+    mockTauriCommand('miniapp_read_catalog', { apps: [], diagnostics: [], truncated: false });
+    mockTauriCommand('miniapp_restore_windows', {
+        instances: [],
+        diagnostics: [],
+        truncated: false,
+    });
 
     mockTauriCommand('quick_search_search_shortcuts', {
         shortcuts: [],
@@ -107,6 +116,76 @@ afterEach(async () => {
 });
 
 describe('user hides the search surface while quick search is open', () => {
+    it('user given a draft with two files when selecting one tag then sees its compatible extension in the search window', async () => {
+        installSkillCommands();
+        installProductAnalytics();
+        const search = createTestSearchHost();
+        const registration = search.registerProvider({
+            id: 'selected-file-extension',
+            intents: ['launcher'],
+            async search(request) {
+                return {
+                    items:
+                        request.query === 'files229' && request.inputKinds?.includes('file')
+                            ? [
+                                  {
+                                      id: 'selected',
+                                      kind: 'miniapp',
+                                      group: 'miniapp',
+                                      label: 'Selected files 229',
+                                  },
+                              ]
+                            : [],
+                };
+            },
+        });
+        const wrapper = mount(SearchView, {
+            global: {
+                ...viewOptions(),
+                provide: { ...clients.provide, [searchApiKey as symbol]: search.api },
+            },
+            attachTo: document.body,
+        });
+        try {
+            await flushPromises();
+            const input = wrapper.getComponent(SearchBar);
+            const attachments = ['private', 'report'].map((name) => ({
+                id: name,
+                name: `${name}.txt`,
+                type: 'file' as const,
+                path: `C:/${name}.txt`,
+                originPath: `C:/${name}.txt`,
+            }));
+            for (const attachment of attachments)
+                input.vm.$emit('attachmentRestoreRequest', attachment);
+            await flushPromises();
+            input.vm.restoreInputHistorySnapshot(
+                createInputHistorySnapshot({
+                    text: '',
+                    attachments,
+                })
+            );
+            await flushPromises();
+            input.vm.insertTextAtCursor(' files229');
+            await flushPromises();
+            const editor = input.getComponent(EditorContent).props('editor')!;
+            let selectedPosition = 0;
+            editor.state.doc.descendants((node, position) => {
+                if (node.attrs.attachmentId === 'report') selectedPosition = position;
+            });
+            editor.commands.setNodeSelection(selectedPosition);
+            expect(input.vm.captureSearchActivationInput()).toEqual({
+                files: [{ id: 'report', name: 'report.txt', kind: 'file' }],
+            });
+            await expect
+                .poll(() => wrapper.find('[data-slot="result-item-label"]').text())
+                .toBe('Selected files 229');
+        } finally {
+            wrapper.unmount();
+            registration.dispose();
+        }
+    });
+
     it('user keeps the quick search query and results after the surface hides and reopens', async () => {
         const telemetry = installProductAnalytics();
         const wrapper = mount(SearchView, {

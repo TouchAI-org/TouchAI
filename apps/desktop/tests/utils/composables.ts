@@ -1,6 +1,7 @@
 import { type App, createApp, nextTick } from 'vue';
 
 import { provideTestAnalytics } from './analyticsWindow';
+import { provideTestMiniapps } from './miniappHost';
 import { provideTestSearch } from './searchHost';
 import { createTestWindowPresentation } from './windowPresentation';
 
@@ -23,6 +24,7 @@ export async function mountComposable<T>(
     });
     (await createTestWindowPresentation()).provide(app);
     provideTestSearch(app);
+    provideTestMiniapps(app);
     provideTestAnalytics(app);
     configure?.(app);
 

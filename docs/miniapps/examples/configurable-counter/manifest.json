@@ -1,0 +1,101 @@
+{
+    "manifestVersion": 1,
+    "id": "org.example.configurable-counter",
+    "name": "Configurable extension 229",
+    "version": "1.0.0",
+    "hostApi": "^1.0.0",
+    "requires": {
+        "configuration.read": "^1.0.0",
+        "configuration.subscribe": "^1.0.0",
+        "ui.components": "^1.0.0"
+    },
+    "runtime": {
+        "kind": "html"
+    },
+    "data": {
+        "schemaVersion": 1
+    },
+    "permissions": ["configuration:read", "storage:instance", "surface:open"],
+    "extensions": {
+        "org.example.catalog": {
+            "category": "counter",
+            "tags": ["configuration", "three surfaces"]
+        }
+    },
+    "contributes": {
+        "settings": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "currency": {
+                        "type": "string",
+                        "title": "Display currency",
+                        "enum": ["CNY", "USD"]
+                    },
+                    "target": {
+                        "type": "integer",
+                        "title": "Target",
+                        "minimum": 1,
+                        "maximum": 1000
+                    },
+                    "compact": {
+                        "type": "boolean",
+                        "title": "Compact"
+                    }
+                },
+                "required": ["currency", "target", "compact"]
+            },
+            "defaults": {
+                "currency": "CNY",
+                "target": 10,
+                "compact": false
+            }
+        },
+        "entries": [
+            {
+                "id": "main",
+                "title": "Configurable extension 229",
+                "defaultMode": "standalone_tool",
+                "modes": {
+                    "standalone_tool": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse"
+                    },
+                    "desktop_widget": {
+                        "entry": "index.html",
+                        "instancePolicy": "reuse",
+                        "sizePresets": ["square-small", "square-medium"]
+                    },
+                    "conversation_app": {
+                        "entry": "index.html",
+                        "instancePolicy": "per_invocation"
+                    }
+                },
+                "parameters": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "fixedLabel": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "defaults": {
+                        "fixedLabel": "Original invocation"
+                    }
+                }
+            }
+        ],
+        "search": [
+            {
+                "id": "open",
+                "entryId": "main",
+                "mode": "standalone_tool",
+                "keywords": ["configuration229"],
+                "accepts": []
+            }
+        ]
+    }
+}

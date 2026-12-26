@@ -23,13 +23,18 @@ pub async fn database_query(
     runtime.query(request).await
 }
 
-/// 顺序执行一组独立查询。
+/// Execute a batch, optionally committing the whole operation without renderer callbacks.
 #[tauri::command]
 pub async fn database_batch(
     runtime: State<'_, DatabaseRuntime>,
     requests: Vec<DatabaseQueryRequest>,
+    atomic: Option<bool>,
 ) -> Result<Vec<DatabaseQueryResponse>, String> {
-    runtime.batch(requests).await
+    if atomic.unwrap_or(false) {
+        runtime.atomic_batch(requests).await
+    } else {
+        runtime.batch(requests).await
+    }
 }
 
 /// 开启由 Rust 托管连接生命周期的事务。

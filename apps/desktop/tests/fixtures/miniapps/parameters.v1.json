@@ -1,0 +1,244 @@
+{
+    "contractVersion": 1,
+    "profiles": {
+        "loan": {
+            "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "principal": { "type": "number", "exclusiveMinimum": 0 },
+                    "termMonths": { "type": "integer", "minimum": 1, "maximum": 600 },
+                    "currency": { "type": "string", "enum": ["CNY", "USD"] }
+                },
+                "required": ["principal", "termMonths", "currency"]
+            },
+            "defaults": { "termMonths": 12, "currency": "CNY" }
+        },
+        "monitor": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "tickers": {
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1, "maxLength": 12 },
+                        "uniqueItems": true,
+                        "minItems": 1,
+                        "maxItems": 4
+                    },
+                    "confirmed": { "type": "boolean" },
+                    "pending": { "type": "null" }
+                },
+                "required": ["tickers", "confirmed", "pending"]
+            }
+        },
+        "nested": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "settings": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "left": { "type": "integer" },
+                            "right": { "type": "integer" }
+                        },
+                        "required": ["left", "right"]
+                    }
+                },
+                "required": ["settings"]
+            },
+            "defaults": { "settings": { "left": 1, "right": 2 } }
+        },
+        "unicode": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 1 } },
+                "required": ["text"]
+            }
+        },
+        "enumSibling": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "amount": { "type": "number", "enum": [1, 10], "minimum": 5 } },
+                "required": ["amount"]
+            }
+        },
+        "minimumProperties": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "value": { "type": "integer" } },
+                "minProperties": 1
+            }
+        },
+        "empty": {
+            "schema": { "type": "object", "additionalProperties": false, "properties": {} }
+        },
+        "nullDefaults": {
+            "schema": { "type": "object", "additionalProperties": false, "properties": {} },
+            "defaults": null
+        },
+        "remoteReference": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "$ref": "https://example.invalid/miniapp.json"
+            }
+        }
+    },
+    "cases": [
+        {
+            "name": "receives defaults for missing fields when invoking a loan tool",
+            "profile": "loan",
+            "arguments": { "principal": 100 },
+            "expected": { "principal": 100, "termMonths": 12, "currency": "CNY" }
+        },
+        {
+            "name": "receives fixed values when invoking only open fields",
+            "profile": "loan",
+            "arguments": { "principal": 100 },
+            "fixedBindings": { "termMonths": 360 },
+            "expected": { "principal": 100, "termMonths": 360, "currency": "CNY" }
+        },
+        {
+            "name": "is rejected when supplying the same value for a fixed field",
+            "profile": "loan",
+            "arguments": { "principal": 100, "currency": "CNY" },
+            "fixedBindings": { "currency": "CNY" },
+            "error": "FIXED_PARAM"
+        },
+        {
+            "name": "is rejected when supplying a string for a number",
+            "profile": "loan",
+            "arguments": { "principal": "100" },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when explicitly supplying null for a number",
+            "profile": "loan",
+            "arguments": { "principal": null },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when omitting a required open field",
+            "profile": "loan",
+            "arguments": {},
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when adding an undeclared parameter",
+            "profile": "loan",
+            "arguments": { "principal": 100, "extra": true },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "keeps an explicit unconfirmed state when submitting distinct symbols",
+            "profile": "monitor",
+            "arguments": { "tickers": ["AAPL", "MSFT"], "confirmed": false, "pending": null },
+            "expected": { "tickers": ["AAPL", "MSFT"], "confirmed": false, "pending": null }
+        },
+        {
+            "name": "is rejected when submitting duplicate symbols",
+            "profile": "monitor",
+            "arguments": { "tickers": ["AAPL", "AAPL"], "confirmed": false, "pending": null },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when submitting more than four symbols",
+            "profile": "monitor",
+            "arguments": {
+                "tickers": ["A", "B", "C", "D", "E"],
+                "confirmed": false,
+                "pending": null
+            },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when submitting no symbols",
+            "profile": "monitor",
+            "arguments": { "tickers": [], "confirmed": false, "pending": null },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "gets nested replacement when providing a complete object",
+            "profile": "nested",
+            "arguments": { "settings": { "left": 3, "right": 4 } },
+            "expected": { "settings": { "left": 3, "right": 4 } }
+        },
+        {
+            "name": "is rejected when a partial nested object would need deep merging",
+            "profile": "nested",
+            "arguments": { "settings": { "left": 3 } },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "gets one character when submitting a non-BMP symbol",
+            "profile": "unicode",
+            "arguments": { "text": "𝄞" },
+            "expected": { "text": "𝄞" }
+        },
+        {
+            "name": "is rejected when submitting two Unicode characters",
+            "profile": "unicode",
+            "arguments": { "text": "𝄞a" },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "keeps numeric constraints when an enum also matches",
+            "profile": "enumSibling",
+            "arguments": { "amount": 10 },
+            "expected": { "amount": 10 }
+        },
+        {
+            "name": "is rejected when an enum member violates its numeric bound",
+            "profile": "enumSibling",
+            "arguments": { "amount": 1 },
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "can fill required properties when defaults are absent",
+            "profile": "minimumProperties",
+            "arguments": { "value": 1 },
+            "expected": { "value": 1 }
+        },
+        {
+            "name": "is rejected when an invocation violates the property count",
+            "profile": "minimumProperties",
+            "arguments": {},
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "can omit argument objects when an entry takes no parameters",
+            "profile": "empty",
+            "expected": {}
+        },
+        {
+            "name": "is rejected when supplying null instead of arguments",
+            "profile": "empty",
+            "arguments": null,
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when supplying null instead of fixed bindings",
+            "profile": "empty",
+            "fixedBindings": null,
+            "error": "INVALID_PARAMS"
+        },
+        {
+            "name": "is rejected when a package supplies null instead of defaults",
+            "profile": "nullDefaults",
+            "error": "INVALID_SCHEMA"
+        },
+        {
+            "name": "is rejected without network access when a schema refers to a remote resource",
+            "profile": "remoteReference",
+            "error": "INVALID_SCHEMA"
+        }
+    ]
+}

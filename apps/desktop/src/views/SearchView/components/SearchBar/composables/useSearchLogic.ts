@@ -8,6 +8,7 @@ import { createInputHistorySnapshot, type InputHistorySnapshot } from '@/app/api
 import { buildAttachmentPromptMetas, type Index } from '@/app/api/attachments/presentation';
 import { log } from '@/app/api/diagnostics';
 import type { SearchActivationContext } from '@/app/api/search/queries';
+import type { SearchInputKind } from '@/app/api/search/queries';
 import { recordAcceptedFileReference } from '@/app/api/search/references';
 import type { SelectedSkill } from '@/app/api/skills/catalog';
 import { locale, t } from '@/i18n';
@@ -53,6 +54,7 @@ import { containsSkillQuery, useSkillAutocomplete } from './useSkillAutocomplete
 export type { ModelCapabilities } from './useModelSelection';
 
 interface UseSearchInputOptions {
+    emitActivationInputChange?: (inputKinds: SearchInputKind[], version: number) => void;
     searchBarContainerRef: Ref<HTMLElement | null>;
     editorHostRef: Ref<HTMLElement | null>;
     queryText: Ref<string>;
@@ -129,6 +131,7 @@ export function useSearchInput(
     let isRestoringInputHistory = false;
     let inputHistoryRestoreToken = 0;
     let controlledTagSyncDepth = 0;
+    let activationVersion = 0;
     let consumedCompletionTab = false;
     // Match the editor's bounded undo history without putting file paths in nodes.
     const completedFileReferences = new Map<string, Index>();
@@ -413,6 +416,7 @@ export function useSearchInput(
                 searchQuery.value = text;
                 syncEditorDerivedState(updatedEditor as Editor);
                 onInput();
+                reportActivationInput();
                 refreshAutocomplete(updatedEditor as Editor);
 
                 // 内容更新后滚动光标到可见区域
@@ -421,6 +425,7 @@ export function useSearchInput(
             onSelectionUpdate: () => {
                 // 光标位置变化时滚动到可见区域（例如使用上下键移动光标）
                 syncCursorFlags(editor.value);
+                reportActivationInput();
                 const ed = editor.value;
                 if (ed) {
                     refreshAutocomplete(ed);
@@ -730,19 +735,34 @@ export function useSearchInput(
 
     function captureSearchActivationInput(): NonNullable<SearchActivationContext['input']> {
         const ed = editor.value;
-        const selection = ed?.state.selection;
-        const text =
-            ed && selection && !selection.empty
-                ? ed.state.doc.textBetween(selection.from, selection.to, '\n', '')
-                : '';
+        if (!ed || ed.state.selection.empty) return { files: [] };
+        const { from, to } = ed.state.selection;
+        const selected = new Set<string>();
+        ed.state.doc.nodesBetween(from, to, (node) => {
+            if (node.type.name === ATTACHMENT_TAG_NODE) selected.add(node.attrs.attachmentId);
+        });
+        const text = ed.state.doc.textBetween(from, to, '\n', '');
         return {
             ...(text ? { text } : {}),
-            files: attachments.value.map((file) => ({
-                id: file.id,
-                name: file.name,
-                kind: file.type,
-            })),
+            files: attachments.value
+                .filter((file) => selected.has(file.id))
+                .map((file) => ({
+                    id: file.id,
+                    name: file.name,
+                    kind: file.type,
+                })),
         };
+    }
+
+    function reportActivationInput() {
+        activationVersion++;
+        if (!options.emitActivationInputChange) return;
+        const input = captureSearchActivationInput();
+        const kinds: SearchInputKind[] = input.text ? ['text'] : [];
+        for (const kind of ['file', 'image'] as const) {
+            if (input.files.some((file) => file.kind === kind)) kinds.push(kind);
+        }
+        options.emitActivationInputChange(kinds, activationVersion);
     }
 
     function restoreSkillTagsWhenSnapshotHasNoDoc(ed: Editor, snapshot: InputHistorySnapshot) {

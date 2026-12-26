@@ -9,6 +9,7 @@ import { assemblePrivacyWindow } from '@/app/composition/privacy';
 import { assembleSettingsWindow } from '@/app/composition/settings';
 import { assembleMainUpdates } from '@/app/composition/updates';
 import { createStartupNotices } from '@/app/workflows/data-management/notices';
+import { startMiniappAiHost } from '@/app/workflows/miniapps/aiHost';
 import { createStorageWindow } from '@/app/workflows/storage';
 import { log } from '@/platform/diagnostics';
 import { getNativeWindowLabel } from '@/platform/windows/execution';
@@ -62,8 +63,9 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         warn: (code) => log.warn('[Bootstrap] Updates unavailable', { code }),
     });
     let owner: DesktopMainAgentHost | undefined;
+    let stopMiniappAi: (() => void) | undefined;
     const ready = main
-        ? import('../composition/main').then((module) => {
+        ? import('../composition/main').then(async (module) => {
               lifetime.signal.throwIfAborted();
               owner = module.assembleDesktopMainAgent({
                   analytics: analytics.sink,
@@ -78,6 +80,15 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
               });
               capabilities.register('built-in-tools', owner.synchronize());
               capabilities.register('built-in-bash', owner.prewarmBash());
+              const stop = await startMiniappAiHost({
+                  getModel: owner.getMiniappModel,
+                  tasks: {
+                      startBackgroundTask: (options) => start(options, true),
+                      cancelTask: owner.sessions.cancelTask,
+                  },
+              });
+              if (lifetime.signal.aborted) stop();
+              else stopMiniappAi = stop;
           })
         : Promise.resolve();
     void ready.catch((error: unknown) => {
@@ -334,6 +345,9 @@ export function initializeAgentWindow(input: { capabilities?: StartupCapabilitie
         },
         dispose(): Promise<void> {
             if (disposal) return disposal;
+            owner?.cancelUnloadingTasks();
+            stopMiniappAi?.();
+            stopMiniappAi = undefined;
             lifetime.abort();
             capabilities.dispose();
             discovery.dispose();

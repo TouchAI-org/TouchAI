@@ -176,6 +176,7 @@ export const appIconMap = {
     'wand-sparkles': IconWandSparkles,
     'wifi-off': IconWifiOff,
     bug: IconBug,
+    blocks: IconBlocks,
     wrench: IconWrench,
     x: IconX,
     'x-circle': IconXCircle,

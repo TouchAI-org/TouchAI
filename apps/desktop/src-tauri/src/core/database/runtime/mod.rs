@@ -39,6 +39,7 @@ use super::{
 const DATABASE_FILE_NAME: &str = "touchai.db";
 const TX_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 const TX_CLEANUP_INTERVAL: Duration = Duration::from_secs(30);
+const IMPORT_ADMISSION_TIMEOUT: Duration = Duration::from_secs(5);
 
 type SharedTxEntry = Arc<Mutex<TransactionEntry>>;
 
@@ -50,6 +51,7 @@ struct TransactionEntry {
     connection: Option<sqlx::pool::PoolConnection<Sqlite>>,
     expires_at: Instant,
     _maintenance: OwnedRwLockReadGuard<()>,
+    _admission: OwnedRwLockReadGuard<()>,
 }
 
 #[derive(Clone)]
@@ -69,6 +71,7 @@ struct DatabaseRuntimeInner {
     database_contract: DatabaseContractSource,
     tx_registry: Mutex<HashMap<String, SharedTxEntry>>,
     maintenance_gate: Arc<RwLock<()>>,
+    import_admission: Arc<RwLock<()>>,
 }
 
 impl DatabaseRuntime {
@@ -101,6 +104,7 @@ impl DatabaseRuntime {
     ) -> Result<DatabaseQueryResponse, String> {
         let _access = self.read_access().await;
         reject_top_level_transaction_sql(&request.sql)?;
+        let _admission = self.inner.import_admission.read().await;
         execute_request(&self.inner.pool, request).await
     }
 
@@ -147,6 +151,32 @@ impl DatabaseRuntime {
         Ok(responses)
     }
 
+    /// Own the transaction in native so renderer unload cannot interrupt its commit.
+    pub async fn atomic_batch(
+        &self,
+        requests: Vec<DatabaseQueryRequest>,
+    ) -> Result<Vec<DatabaseQueryResponse>, String> {
+        for request in &requests {
+            reject_top_level_transaction_sql(&request.sql)?;
+        }
+        let _admission = self.inner.import_admission.read().await;
+        let mut transaction = self
+            .inner
+            .pool
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(|error| format!("Failed to begin sqlite batch: {error}"))?;
+        let mut responses = Vec::with_capacity(requests.len());
+        for request in requests {
+            responses.push(execute_request(&mut *transaction, request).await?);
+        }
+        transaction
+            .commit()
+            .await
+            .map_err(|error| format!("Failed to commit sqlite batch: {error}"))?;
+        Ok(responses)
+    }
+
     /// 为前端开启一个显式事务，并返回事务句柄。
     ///
     /// 事务生命周期由前端驱动控制，但实际连接由 Rust 托管，
@@ -157,6 +187,8 @@ impl DatabaseRuntime {
         behavior: Option<DatabaseTransactionBehavior>,
     ) -> Result<String, String> {
         let maintenance = self.read_access().await;
+        // Hold admission through COMMIT/ROLLBACK, including connection acquisition.
+        let admission = self.inner.import_admission.clone().read_owned().await;
         let mut connection = self
             .inner
             .pool
@@ -179,6 +211,7 @@ impl DatabaseRuntime {
             connection: Some(connection),
             expires_at: Instant::now() + TX_IDLE_TIMEOUT,
             _maintenance: maintenance,
+            _admission: admission,
         }));
 
         self.inner
@@ -268,6 +301,7 @@ impl DatabaseRuntime {
         })
         .await
         .map_err(|_| "storage_io_failed")??;
+        let _admission = self.inner.import_admission.read().await;
         // A snapshot taken by VACUUM INTO is transactionally consistent with the
         // live database and cannot race a checkpoint-then-copy. Analytics identity,
         // consent epoch and queued payloads are scrubbed from the offline copy,
@@ -323,12 +357,18 @@ impl DatabaseRuntime {
         Ok(())
     }
 
-    /// 导入备份前先确认没有活动事务，避免和前端写入并发冲突。
+    /// Drain existing frontend work and exclude new work until the merge finishes.
     pub async fn import_backup(&self, request: DatabaseImportRequest) -> Result<(), String> {
         if !self.inner.tx_registry.lock().await.is_empty() {
             return Err("当前仍有进行中的数据库事务，请稍后重试导入".to_string());
         }
         let _maintenance = self.maintenance().await?;
+        let _admission = tokio::time::timeout(
+            IMPORT_ADMISSION_TIMEOUT,
+            self.inner.import_admission.write(),
+        )
+        .await
+        .map_err(|_| "当前仍有进行中的数据库事务，请稍后重试导入".to_string())?;
 
         run_import_backup(
             self.inner.pool.clone(),
@@ -414,6 +454,7 @@ impl DatabaseRuntime {
                 database_contract,
                 tx_registry: Mutex::new(HashMap::new()),
                 maintenance_gate: Arc::new(RwLock::new(())),
+                import_admission: Arc::new(RwLock::new(())),
             }),
         };
         if spawn_tx_cleanup {
@@ -439,6 +480,116 @@ fn next_counter() -> u64 {
 mod tests {
     use super::*;
     use crate::core::analytics::ANALYTICS_STATE_SETTING;
+    use crate::core::database::protocol::types::DatabaseImportMode;
+
+    #[tokio::test]
+    async fn user_given_a_background_update_when_restoring_then_waits_for_its_commit_and_imports_history(
+    ) {
+        let source_root = tempfile::tempdir().unwrap();
+        let source = DatabaseRuntime::initialize_for_tests(source_root.path())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO sessions (session_id, title, model) VALUES ('restore-background', 'Saved history', 'test')")
+            .execute(source.pool()).await.unwrap();
+        let backup = source_root.path().join("backup.db");
+        source
+            .export_backup(backup.to_str().unwrap())
+            .await
+            .unwrap();
+
+        let target_root = tempfile::tempdir().unwrap();
+        let target = DatabaseRuntime::initialize_for_tests(target_root.path())
+            .await
+            .unwrap();
+        let transaction = target
+            .begin_transaction("main".into(), Some(DatabaseTransactionBehavior::Immediate))
+            .await
+            .unwrap();
+        let restore = target.import_backup(DatabaseImportRequest {
+            source_path: backup.to_string_lossy().into_owned(),
+            mode: DatabaseImportMode::Full,
+        });
+        tokio::pin!(restore);
+        let early = tokio::time::timeout(Duration::from_millis(50), &mut restore).await;
+        assert!(
+            early.is_err(),
+            "Restore should wait for the active update, got {early:?}"
+        );
+        let next_update = target.begin_transaction(
+            "settings".into(),
+            Some(DatabaseTransactionBehavior::Immediate),
+        );
+        tokio::pin!(next_update);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut next_update)
+                .await
+                .is_err()
+        );
+        target.commit_transaction(&transaction).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), restore)
+            .await
+            .expect("restore completes after the update")
+            .expect("restore succeeds without retry");
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT title FROM sessions WHERE session_id='restore-background'"
+            )
+            .fetch_one(target.pool())
+            .await
+            .unwrap(),
+            "Saved history"
+        );
+        let next_transaction = next_update.await.unwrap();
+        target
+            .rollback_transaction(&next_transaction)
+            .await
+            .unwrap();
+        source.pool().close().await;
+        target.pool().close().await;
+    }
+
+    #[tokio::test]
+    async fn user_given_an_unfinished_update_when_restore_expires_then_keeps_data_and_can_restore_after_rollback(
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let runtime = DatabaseRuntime::initialize_for_tests(root.path())
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO sessions (session_id, title, model) VALUES ('kept', 'Original', 'test')",
+        )
+        .execute(runtime.pool())
+        .await
+        .unwrap();
+        let backup = root.path().join("backup.db");
+        runtime
+            .export_backup(backup.to_str().unwrap())
+            .await
+            .unwrap();
+        let transaction = runtime
+            .begin_transaction("main".into(), None)
+            .await
+            .unwrap();
+        let request = || DatabaseImportRequest {
+            source_path: backup.to_string_lossy().into_owned(),
+            mode: DatabaseImportMode::Full,
+        };
+        assert!(runtime
+            .import_backup(request())
+            .await
+            .unwrap_err()
+            .contains("数据库事务"));
+        runtime.rollback_transaction(&transaction).await.unwrap();
+        runtime.import_backup(request()).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("SELECT title FROM sessions WHERE session_id='kept'")
+                .fetch_one(runtime.pool())
+                .await
+                .unwrap(),
+            "Original"
+        );
+        runtime.pool().close().await;
+    }
 
     #[tokio::test]
     async fn user_gets_an_exported_backup_without_analytics_identity_or_payloads() {

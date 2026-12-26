@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Configurable extension</title>
+    </head>
+    <body>
+        <main id="app"></main>
+        <script>
+            touchai.ui.mount(
+                '#app',
+                ({ h, Button, Input }) =>
+                    () =>
+                        h('div', { class: 'p-4 space-y-2' }, [
+                            h('h1', {}, ['Configurable extension 229 · 中文']),
+                            h('output', { id: 'status' }, ['Loading']),
+                            h(Button, { id: 'save', variant: 'outline' }, () => 'Save count'),
+                            h(Input, {
+                                'aria-label': 'Retained input',
+                                variant: 'filled',
+                                modelValue: 'fresh',
+                            }),
+                            h('p', { id: 'mode' }, []),
+                            h('p', { id: 'configuration' }, []),
+                            h('p', { id: 'fixed' }, []),
+                            h(
+                                Button,
+                                { id: 'widget', variant: 'outline' },
+                                () => 'Open desktop_widget'
+                            ),
+                            h(
+                                Button,
+                                { id: 'conversation', variant: 'outline' },
+                                () => 'Open conversation_app'
+                            ),
+                            h('p', { id: 'surface' }, []),
+                        ])
+            );
+
+            (async () => {
+                const status = document.getElementById('status');
+                if (!touchai.configuration) {
+                    status.textContent = 'Preview without configuration';
+                    return;
+                }
+                document.getElementById('mode').textContent = 'Mode ' + touchai.mode;
+                document.getElementById('fixed').textContent = touchai.parameters.fixedLabel;
+                let updates = 0;
+                await touchai.configuration.subscribe(({ value, generation }) => {
+                    updates++;
+                    document.body.dataset.compact = String(value.compact);
+                    document.getElementById('configuration').textContent =
+                        `Configuration ${value.currency} ${value.target} ${value.compact} generation ${generation} updates ${updates}`;
+                });
+                let state = await touchai.storage.read();
+                status.textContent = 'Saved ' + (state.value?.count || 0);
+                document.getElementById('save').onclick = async () => {
+                    try {
+                        state = await touchai.storage.write(
+                            { count: (state.value?.count || 0) + 1 },
+                            { expectedGeneration: state.generation }
+                        );
+                        status.textContent = 'Saved ' + state.value.count;
+                    } catch (error) {
+                        status.textContent = error.message;
+                    }
+                };
+                for (const [id, mode] of [
+                    ['widget', 'desktop_widget'],
+                    ['conversation', 'conversation_app'],
+                ]) {
+                    document.getElementById(id).onclick = async () => {
+                        try {
+                            await touchai.surface.open({
+                                entryId: 'main',
+                                mode,
+                                fixedBindings: { fixedLabel: 'Fixed across configuration' },
+                            });
+                            document.getElementById('surface').textContent = 'Opened ' + mode;
+                        } catch (error) {
+                            document.getElementById('surface').textContent = error.message;
+                        }
+                    };
+                }
+            })().catch((error) => (document.getElementById('status').textContent = error.message));
+        </script>
+    </body>
+</html>

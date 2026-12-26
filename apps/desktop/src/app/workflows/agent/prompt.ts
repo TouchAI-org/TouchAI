@@ -19,6 +19,7 @@ import type {
 } from '@/modules/agent/contracts';
 import { type AttachmentIndex, inspectAttachments } from '@/modules/attachments';
 import { loadSelectedSkills, summarizeLoadedSkills } from '@/modules/skills';
+import { visualReplySystemPrompt } from '@/prompts/visualReply';
 import { awaitAbortable } from '@/utils/abort';
 import { readPngPixelSize } from '@/utils/imageSignature';
 
@@ -159,6 +160,7 @@ async function buildPromptAssembly(options: ComposePromptSnapshotOptions): Promi
     const platformFragments = [
         ...(options.platform ?? [TOUCHAI_BUILTIN_SYSTEM_PROMPT]),
         buildCurrentLanguageSystemPrompt(modelLanguageContext),
+        ...(options.platform ? [] : [visualReplySystemPrompt]),
     ];
     const fragmentsBySource: Record<PromptFragmentSource, PromptFragment[]> = {
         override: buildFragments('override', options.override ?? []),

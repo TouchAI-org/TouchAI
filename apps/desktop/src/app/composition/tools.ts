@@ -30,8 +30,11 @@ import {
     SHOW_WIDGET_EXTERNAL_RESOURCE_SELECTOR,
 } from '@/modules/tools';
 import { createMcpAdministration, createMcpCatalog } from '@/modules/tools';
+import { createMiniappTools } from '@/modules/tools';
 import type { BashShellPreference } from '@/modules/tools/public';
 import { log } from '@/platform/diagnostics';
+
+import { assembleMiniappAuthoring } from './miniapps';
 
 export function assembleMainTools(input: {
     models: ToolModelCapabilities;
@@ -52,6 +55,7 @@ export function assembleMainTools(input: {
     });
     const mcp = createMcpConnections({ messages, resources, diagnostics: log });
     const descriptors = [
+        ...createMiniappTools({ execute: assembleMiniappAuthoring() }),
         ...createActivateSkillTools({
             messages,
             skills: {

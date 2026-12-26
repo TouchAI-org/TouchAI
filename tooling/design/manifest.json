@@ -40,7 +40,11 @@
             "^no-scrollbar$",
             "^custom-scrollbar.*$",
             "^window-.*$",
-            "^notification-stack$"
+            "^notification-stack$",
+            "^visual-reply-chart-.*$",
+            "^visual-reply-bar$",
+            "^visual-reply-bar-.*$",
+            "^openui-reply$"
         ],
         "legacy": [
             "^settings-.*",

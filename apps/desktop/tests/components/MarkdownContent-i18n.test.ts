@@ -1,4 +1,3 @@
-import MarkdownContent from '@components/MarkdownContent.vue';
 import { deferred, installProductAnalytics } from '@tests/utils/productAnalytics';
 import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
@@ -6,6 +5,7 @@ import MarkdownRender from 'markstream-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import MarkdownContent from '@/components/MarkdownContent.vue';
 import { setLocale } from '@/i18n';
 
 const { notifyMock } = vi.hoisted(() => ({ notifyMock: vi.fn() }));

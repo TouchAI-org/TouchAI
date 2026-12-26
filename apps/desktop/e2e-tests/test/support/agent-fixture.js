@@ -9,33 +9,46 @@ import { createModelProvider } from './model-provider.js';
 const databaseRoot = fileURLToPath(new URL('../../../src/database/', import.meta.url));
 let activeFixture;
 
-/** Apply the same declared SQL artifacts to a fresh, isolated test database. */
-export function seedAgentDatabase(databasePath, providerUrl, globalShortcut = E2E_GLOBAL_SHORTCUT) {
+function openMigratedDatabase(databasePath) {
     if (fs.existsSync(databasePath)) throw new Error('Agent fixture requires a fresh database');
     fs.mkdirSync(path.dirname(databasePath), { recursive: true });
     const database = new DatabaseSync(databasePath);
+    database.exec(
+        'CREATE TABLE migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL, created_at INTEGER NOT NULL)'
+    );
+    const journal = JSON.parse(
+        fs.readFileSync(path.join(databaseRoot, 'drizzle/meta/_journal.json'), 'utf8')
+    );
+    for (const { tag } of journal.entries) {
+        database.exec('BEGIN');
+        database.exec(fs.readFileSync(path.join(databaseRoot, 'drizzle', `${tag}.sql`), 'utf8'));
+        database
+            .prepare('INSERT INTO migrations (hash, created_at) VALUES (?, ?)')
+            .run(tag, Date.now());
+        database.exec('COMMIT');
+    }
+    for (const name of ['seed.sql', 'guards.sql']) {
+        database.exec(fs.readFileSync(path.join(databaseRoot, 'artifacts/runtime', name), 'utf8'));
+    }
+    return database;
+}
+
+/** Create a current, isolated database without changing the product schema. */
+export function seedIsolatedDatabase(databasePath, globalShortcut = E2E_GLOBAL_SHORTCUT) {
+    const database = openMigratedDatabase(databasePath);
     try {
-        database.exec(
-            'CREATE TABLE migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL, created_at INTEGER NOT NULL)'
-        );
-        const journal = JSON.parse(
-            fs.readFileSync(path.join(databaseRoot, 'drizzle/meta/_journal.json'), 'utf8')
-        );
-        for (const { tag } of journal.entries) {
-            database.exec('BEGIN');
-            database.exec(
-                fs.readFileSync(path.join(databaseRoot, 'drizzle', `${tag}.sql`), 'utf8')
-            );
-            database
-                .prepare('INSERT INTO migrations (hash, created_at) VALUES (?, ?)')
-                .run(tag, Date.now());
-            database.exec('COMMIT');
-        }
-        for (const name of ['seed.sql', 'guards.sql']) {
-            database.exec(
-                fs.readFileSync(path.join(databaseRoot, 'artifacts/runtime', name), 'utf8')
-            );
-        }
+        database
+            .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
+            .run('global_shortcut', globalShortcut);
+    } finally {
+        database.close();
+    }
+}
+
+/** Apply the same declared SQL artifacts to a fresh, isolated agent database. */
+export function seedAgentDatabase(databasePath, providerUrl, globalShortcut = E2E_GLOBAL_SHORTCUT) {
+    const database = openMigratedDatabase(databasePath);
+    try {
         database.exec(
             'BEGIN; UPDATE models SET is_default=0; UPDATE providers SET enabled=0; UPDATE built_in_tools SET enabled=0;'
         );

@@ -1,0 +1,142 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+            /* Host chrome consumes the same tokens as the desktop application. */
+            :root {
+                font-size: 16px;
+                --miniapp-chrome-height: 2rem;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            [hidden] {
+                display: none;
+            }
+            html,
+            body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                overflow: hidden;
+            }
+            body {
+                display: flex;
+                flex-direction: column;
+                border-radius: var(--radius-card);
+                background: var(--color-surface-raised);
+                color: var(--color-text-primary);
+                font-family: var(--font-sans);
+            }
+            body::after {
+                content: '';
+                position: fixed;
+                inset: 0;
+                border-radius: inherit;
+                box-shadow: inset 0 0 0 1px var(--color-window-border);
+                pointer-events: none;
+            }
+            header {
+                display: flex;
+                flex: 0 0 var(--miniapp-chrome-height);
+                align-items: center;
+                gap: calc(var(--radius-control) / 2);
+                padding-inline: calc(var(--radius-control) / 2);
+                overflow: hidden;
+            }
+            button {
+                height: var(--miniapp-chrome-height);
+                border: 0;
+                border-radius: var(--radius-control);
+                background: transparent;
+                color: inherit;
+                font: inherit;
+                font-size: var(--text-dense);
+                cursor: pointer;
+            }
+            button:hover {
+                background: var(--color-surface-hover);
+            }
+            button:focus-visible {
+                outline: 2px solid var(--color-focus);
+                outline-offset: -3px;
+            }
+            #move {
+                min-width: 0;
+                flex: 1;
+                display: flex;
+                align-items: center;
+                gap: calc(var(--radius-control) / 2);
+                cursor: grab;
+                user-select: none;
+                touch-action: none;
+            }
+            #title {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            #close {
+                width: var(--miniapp-chrome-height);
+                flex: none;
+            }
+            svg {
+                width: 1em;
+                height: 1em;
+                flex: none;
+                vertical-align: middle;
+            }
+            main {
+                flex: 1;
+                min-height: 0;
+                overflow: hidden;
+            }
+            iframe {
+                display: block;
+                width: 100%;
+                height: 100%;
+                border: 0;
+            }
+            #error {
+                padding: var(--radius-card);
+                font-size: var(--text-compact);
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <button id="move" type="button">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"
+                        stroke-linecap="round"
+                    />
+                </svg>
+                <span id="title"></span>
+            </button>
+            <button id="close" type="button">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="m6 6 12 12M6 18 18 6" />
+                </svg>
+            </button>
+        </header>
+        <main>
+            <p id="error" role="alert" hidden></p>
+            <iframe id="app" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+        </main>
+    </body>
+</html>

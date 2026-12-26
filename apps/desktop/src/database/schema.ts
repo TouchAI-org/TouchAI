@@ -167,6 +167,7 @@ export const messageParts = sqliteTable(
                 'attachment',
                 'llm_call',
                 'context_compaction',
+                'miniapp',
             ],
         }).notNull(),
         content: text('content').notNull(),

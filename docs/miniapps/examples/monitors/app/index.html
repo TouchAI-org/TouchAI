@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Service monitor</title>
+    </head>
+    <body>
+        <main id="app"></main>
+        <script>
+            touchai.ui.mount(
+                '#app',
+                ({ h, Button, Input }) =>
+                    () =>
+                        h('div', { class: 'p-4 space-y-2' }, [
+                            h('main', {}, [
+                                h('h1', {}, []),
+                                h('output', { 'aria-live': 'polite' }, ['—']),
+                                h('p', { id: 'status', role: 'status' }, []),
+                                h('time', {}, []),
+                                h('p', { id: 'reset-time' }, []),
+                                h(
+                                    Button,
+                                    { type: 'button', id: 'refresh', variant: 'outline' },
+                                    () => ''
+                                ),
+                                h('details', {}, [h('summary', {}, []), h('pre', {}, [])]),
+                            ]),
+                        ])
+            );
+
+            (() => {
+                const zh = navigator.language.toLowerCase().startsWith('zh');
+                const words = zh
+                    ? {
+                          waiting: '等待数据',
+                          off: '请在设置中开启后台监控',
+                          stale: '数据已过期',
+                          failed: '更新未完成，保留上次数据',
+                          pending: '尚未确认重置',
+                          confirmed: '服务端已确认重置',
+                          expected: '预计重置',
+                          refresh: '读取最新状态',
+                          details: '来源数据',
+                          unavailable: '监控不可用',
+                          received: '获取时间',
+                          current: '已更新',
+                      }
+                    : {
+                          waiting: 'Waiting for data',
+                          off: 'Enable monitoring in Settings',
+                          stale: 'Stale data',
+                          failed: 'Update failed; showing the last reading',
+                          pending: 'Reset not confirmed',
+                          confirmed: 'Reset confirmed by service',
+                          expected: 'Expected reset',
+                          refresh: 'Read latest status',
+                          details: 'Source data',
+                          unavailable: 'Monitoring unavailable',
+                          received: 'Fetched',
+                          current: 'Updated',
+                      };
+                const text = (selector, value) => {
+                    document.querySelector(selector).textContent = value;
+                };
+                const params = touchai.parameters;
+                text('h1', params.label);
+                text('#refresh', words.refresh);
+                text('summary', words.details);
+                const details = document.querySelector('details');
+                details.hidden = touchai.mode === 'desktop_widget';
+                let disposed = false;
+                let pending = false;
+                let timer;
+                const date = (value) => {
+                    const parsed = new Date(value);
+                    return Number.isFinite(parsed.getTime()) ? parsed.toLocaleString() : '—';
+                };
+                async function refresh() {
+                    if (pending || disposed) return;
+                    pending = true;
+                    try {
+                        const record = await touchai.monitor.read();
+                        if (disposed) return;
+                        const reading = record.lastSuccess;
+                        text(
+                            '#status',
+                            !record.enabled
+                                ? words.off
+                                : record.lastError
+                                  ? words.failed
+                                  : !reading
+                                    ? words.waiting
+                                    : Date.now() - reading.fetchedAt > 180000
+                                      ? words.stale
+                                      : words.current
+                        );
+                        text('output', '—');
+                        text(
+                            'time',
+                            reading ? `${words.received}: ${date(reading.fetchedAt)}` : ''
+                        );
+                        text('#reset-time', '');
+                        text(
+                            'pre',
+                            reading
+                                ? JSON.stringify(
+                                      { sourceDate: reading.sourceDate, data: reading.data },
+                                      null,
+                                      2
+                                  )
+                                : ''
+                        );
+                        if (!reading) return;
+                        const data = reading.data;
+                        if (params.kind === 'stock') {
+                            if (typeof data?.price === 'number' && Number.isFinite(data.price))
+                                text(
+                                    'output',
+                                    new Intl.NumberFormat(navigator.language, {
+                                        maximumFractionDigits: 4,
+                                    }).format(data.price)
+                                );
+                        } else {
+                            text(
+                                'output',
+                                data?.resetConfirmed === true ? words.confirmed : words.pending
+                            );
+                            if (typeof data?.resetAt === 'string')
+                                text('#reset-time', `${words.expected}: ${date(data.resetAt)}`);
+                        }
+                    } catch {
+                        if (!disposed) text('#status', words.unavailable);
+                    } finally {
+                        pending = false;
+                    }
+                }
+                document.querySelector('#refresh').addEventListener('click', refresh);
+                const visible = () => {
+                    if (!document.hidden) void refresh();
+                };
+                document.addEventListener('visibilitychange', visible);
+                timer = setInterval(visible, 10000);
+                addEventListener(
+                    'pagehide',
+                    () => {
+                        disposed = true;
+                        clearInterval(timer);
+                        document.removeEventListener('visibilitychange', visible);
+                    },
+                    { once: true }
+                );
+                void refresh();
+            })();
+        </script>
+    </body>
+</html>

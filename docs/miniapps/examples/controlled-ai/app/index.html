@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Controlled AI</title>
+    </head>
+    <body>
+        <main id="app"></main>
+        <script>
+            touchai.ui.mount(
+                '#app',
+                ({ h, Button, Input }) =>
+                    () =>
+                        h('div', { class: 'p-4 space-y-2' }, [
+                            h('h1', {}, ['Controlled AI 229 · 中文']),
+                            h('p', {}, ['Saved 0']),
+                            h('p', { id: 'mode' }, []),
+                            h(Button, { id: 'answer', variant: 'outline' }, () => 'Request answer'),
+                            h(Button, { id: 'wait', variant: 'outline' }, () => 'Request pending'),
+                            h('p', { id: 'result' }, ['AI ready']),
+                        ])
+            );
+
+            document.getElementById('mode').textContent = 'Mode ' + touchai.mode;
+            for (const action of ['answer', 'wait']) {
+                document.getElementById(action).onclick = async () => {
+                    const result = document.getElementById('result');
+                    result.textContent = 'AI waiting';
+                    try {
+                        const reply = await touchai.ai.request({
+                            prompt: `Explain miniapp-lifetime-229 ${touchai.mode} ${action}`,
+                        });
+                        result.textContent = 'AI ' + reply.text;
+                    } catch (error) {
+                        result.textContent = 'AI ' + error.message;
+                    }
+                };
+            }
+        </script>
+    </body>
+</html>

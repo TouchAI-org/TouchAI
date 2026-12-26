@@ -211,6 +211,10 @@
                 parts.push({ ...part, key: `user:${part.sourceMessageId ?? part.id}` });
                 continue;
             }
+            if (part.type === 'miniapp') {
+                parts.push({ ...part, key: `miniapp:${part.id}` });
+                continue;
+            }
             if (part.type === 'context_compaction') {
                 parts.push({ ...part, key: `compaction:${part.id}` });
                 continue;
@@ -235,6 +239,7 @@
                         key: `text:${textIndex++}`,
                         type: 'text',
                         content: normalizeContent(part.content),
+                        presentation: part.presentation,
                         privacyAnnotations: privacy.privacyFilterSettings.enabled
                             ? privacy
                                   .selectRestoredPrivacyAnnotations(part.id, part.content)

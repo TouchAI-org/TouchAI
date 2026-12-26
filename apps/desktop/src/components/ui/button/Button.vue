@@ -40,6 +40,7 @@
                  * height, radius, font weight or gap into them.
                  */
                 bare: 't-press outline-none focus-visible:bg-focus-surface disabled:cursor-not-allowed',
+                reply: 'inline-flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-sm px-3 py-1.5 font-sans text-compact leading-normal font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50',
             },
             variant: {
                 primary:
@@ -73,6 +74,9 @@
                     'rounded-full bg-popover text-text-secondary shadow-floating-control enabled:hover:bg-card enabled:hover:text-text-primary focus-visible:text-text-primary disabled:bg-surface-sunken disabled:text-text-tertiary',
                 overlay:
                     'cursor-pointer rounded-full text-text-inverse hover:bg-text-inverse/15 hover:text-text-inverse aria-expanded:bg-text-inverse/15 aria-pressed:bg-text-inverse/20 focus-visible:bg-text-inverse/15 focus-visible:text-text-inverse',
+                'reply-primary':
+                    'border border-visual-reply-border bg-visual-reply-control text-visual-reply-text shadow-xs hover:bg-visual-reply-control-hover',
+                reply: 'border border-transparent text-visual-reply-muted hover:bg-visual-reply-control-hover hover:text-visual-reply-text',
             },
             size: {
                 default: 'h-8 rounded-control-sm px-3 text-xs',
@@ -106,6 +110,9 @@
         if (variant === 'logo') return 'logo';
         if (ICON_VARIANTS.has(variant)) {
             return 'icon';
+        }
+        if (variant === 'reply' || variant === 'reply-primary') {
+            return 'reply';
         }
         return 'default';
     };

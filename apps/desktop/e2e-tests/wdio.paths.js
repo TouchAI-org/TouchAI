@@ -9,6 +9,20 @@ const productConfig = JSON.parse(
 const windowsMainExe = productConfig.packaging.mainExe;
 const unixMainExe = windowsMainExe.replace(/\.exe$/i, '');
 
+export function resolveE2eDriverPorts(env = process.env) {
+    const port = Number(env.TOUCHAI_E2E_DRIVER_PORT ?? 4444);
+    const nativePort = Number(env.TOUCHAI_E2E_NATIVE_DRIVER_PORT ?? 4445);
+    if (
+        [port, nativePort].some(
+            (value) => !Number.isInteger(value) || value < 1 || value > 65535
+        ) ||
+        port === nativePort
+    ) {
+        throw new Error('The E2E drivers require distinct TCP ports between 1 and 65535.');
+    }
+    return { port, nativePort };
+}
+
 export function resolveE2eRuntimeDirectory(repoRoot, env = process.env) {
     const directory = path.resolve(
         repoRoot,

@@ -188,7 +188,7 @@ public static class TouchAIStartupJobLauncher
         File.WriteAllText(pidFile, processId.ToString());
     }
 
-    private static int Run(string[] arguments)
+    private static int Run(string[] arguments, bool keepJobOpen)
     {
         if (arguments.Length == 0) throw new ArgumentException("An application path is required.");
 
@@ -275,6 +275,13 @@ public static class TouchAIStartupJobLauncher
                     throw;
                 }
 
+                if (keepJobOpen)
+                {
+                    // A restarted app remains in this job after its first process exits.
+                    Console.In.ReadToEnd();
+                    return 0;
+                }
+
                 if (WaitForSingleObject(processInformation.hProcess, INFINITE) != 0)
                 {
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "WaitForSingleObject failed");
@@ -301,7 +308,14 @@ public static class TouchAIStartupJobLauncher
     {
         try
         {
-            return Run(arguments);
+            var keepJobOpen = arguments.Length > 0 && arguments[0] == "--keep-job-open";
+            if (keepJobOpen)
+            {
+                var childArguments = new string[arguments.Length - 1];
+                Array.Copy(arguments, 1, childArguments, 0, childArguments.Length);
+                arguments = childArguments;
+            }
+            return Run(arguments, keepJobOpen);
         }
         catch (Exception error)
         {

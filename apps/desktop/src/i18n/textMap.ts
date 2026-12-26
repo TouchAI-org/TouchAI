@@ -1,4 +1,5 @@
 export const zhToEnTextMap = {
+    计算器: 'Calculator',
     设置: 'Settings',
     关闭: 'Close',
     电脑操作: 'Computer use',

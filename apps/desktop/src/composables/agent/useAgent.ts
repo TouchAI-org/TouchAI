@@ -1,6 +1,6 @@
 // Copyright (c) 2026. 千诚. Licensed under GPL v3
 
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import type {
     AskUserAnswer,
@@ -16,6 +16,7 @@ import { useAgentApi } from '@/app/api/agent';
 import { AiError, AiErrorCode } from '@/app/api/agent/errors';
 import { AppEvent, eventService } from '@/app/api/agent/events';
 import { log } from '@/app/api/diagnostics';
+import { useMiniappsApi } from '@/app/api/miniapps';
 import { notify } from '@/app/api/windows/notifications';
 import { t } from '@/i18n';
 
@@ -45,6 +46,7 @@ function isCancelledError(requestError: Error): boolean {
  */
 export function useAgent(options: UseAiRequestOptions = {}) {
     const agent = useAgentApi();
+    const { events: miniappEvents } = useMiniappsApi();
     const isStartingTask = ref(false);
     const modelSetupMessageId = ref<string | null>(null);
     let modelSetupPrompt: SessionMessage | null = null;
@@ -77,6 +79,64 @@ export function useAgent(options: UseAiRequestOptions = {}) {
     let requestId = 0;
     let startingRequestId: number | null = null;
     let startupAbortController: AbortController | null = null;
+    let miniappRefreshTarget: number | null = null;
+    let miniappRefreshBusy = false;
+    let miniappDisposed = false;
+    let stopMiniappUpdates: (() => void) | undefined;
+
+    async function refreshMiniappHistory() {
+        if (
+            miniappDisposed ||
+            miniappRefreshBusy ||
+            isLoading.value ||
+            miniappRefreshTarget === null
+        )
+            return;
+        const target = miniappRefreshTarget;
+        miniappRefreshTarget = null;
+        if (target !== currentSessionId.value) return;
+        const observedRequest = requestId;
+        miniappRefreshBusy = true;
+        try {
+            const loaded = await agent.loadSession(target);
+            if (
+                miniappDisposed ||
+                observedRequest !== requestId ||
+                target !== currentSessionId.value
+            )
+                return;
+            if (isLoading.value) {
+                miniappRefreshTarget = target;
+                return;
+            }
+            sessionHistory.value = loaded.history;
+        } catch (error) {
+            log.error('[Miniapp] Failed to refresh saved conversation', error);
+        } finally {
+            miniappRefreshBusy = false;
+            if (!miniappDisposed && miniappRefreshTarget !== null && !isLoading.value)
+                void refreshMiniappHistory();
+        }
+    }
+    onMounted(() => {
+        void miniappEvents
+            .on(AppEvent.MINIAPP_CONVERSATION_CHANGED, ({ sessionId }) => {
+                if (Number.isSafeInteger(sessionId) && sessionId === currentSessionId.value) {
+                    miniappRefreshTarget = sessionId;
+                    void refreshMiniappHistory();
+                }
+            })
+            .then((stop) => {
+                if (miniappDisposed) stop();
+                else stopMiniappUpdates = stop;
+            })
+            .catch((error) =>
+                log.error('[Miniapp] Failed to subscribe conversation updates', error)
+            );
+    });
+    watch(isLoading, (loading) => {
+        if (!loading) void refreshMiniappHistory();
+    });
 
     /**
      * 判断当前页面是否仍然观察着指定任务。
@@ -521,6 +581,8 @@ export function useAgent(options: UseAiRequestOptions = {}) {
         });
 
     onUnmounted(() => {
+        miniappDisposed = true;
+        stopMiniappUpdates?.();
         sessionTaskListenerDisposed = true;
         stopSessionTaskListener?.();
         stopSessionTaskListener = null;

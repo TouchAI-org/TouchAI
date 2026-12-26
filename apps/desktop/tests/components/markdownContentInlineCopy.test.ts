@@ -29,7 +29,7 @@ vi.mock('markstream-vue', async (importOriginal) => ({
 
 vi.mock('@/app/api/windows/notifications', () => ({ notify: notifyMock }));
 
-function mountContent(content = '`pnpm test`') {
+async function mountContent(content = '`pnpm test`') {
     setLocale('zh-CN');
     return mount(MarkdownContent, {
         props: { content },

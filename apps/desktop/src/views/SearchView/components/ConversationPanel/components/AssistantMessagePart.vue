@@ -22,12 +22,32 @@
             :started-at="part.startedAt"
             :ended-at="part.endedAt"
         />
-        <MarkdownContent
-            v-else-if="part.type === 'text'"
-            :content="part.content"
-            :privacy-annotations="part.privacyAnnotations"
-            :final="!isStreaming"
-        />
+        <p
+            v-if="part.type === 'text' && part.presentation === 'plain'"
+            class="whitespace-pre-wrap"
+            data-testid="miniapp-result"
+        >
+            {{ part.content }}
+        </p>
+        <template v-if="part.type === 'text' && part.presentation !== 'plain'">
+            <template v-for="segment in textSegments" :key="segment.id">
+                <MarkdownContent
+                    v-if="segment.type === 'markdown'"
+                    :content="segment.content"
+                    :privacy-annotations="segment.privacyAnnotations"
+                    :final="!isStreaming"
+                />
+                <OpenUIReply
+                    v-else-if="segment.type === 'openui'"
+                    :response="segment.content"
+                    :is-streaming="isStreaming"
+                />
+                <template v-else-if="!isStreaming">
+                    <VisualArtifactFrame :html="segment.content" />
+                    <MiniappArtifactSave :html="segment.content" />
+                </template>
+            </template>
+        </template>
         <GeneratedImage
             v-else-if="part.type === 'image'"
             :asset="part.asset"
@@ -43,7 +63,17 @@
             :tool-call="part.toolCall"
             :live="isStreaming"
         />
-        <WidgetFrame v-else-if="part.type === 'widget'" :widget="part.widget" />
+        <MiniappConversation v-else-if="part.type === 'miniapp'" :part="part" />
+        <template v-else-if="part.type === 'widget' && !isStreaming">
+            <VisualArtifactFrame
+                :html="parseLegacyArtifactContent(part.widget.html)"
+                :title="part.widget.title"
+            />
+            <MiniappArtifactSave
+                :html="parseLegacyArtifactContent(part.widget.html)"
+                :title="part.widget.title"
+            />
+        </template>
         <ToolApprovalHistoryCard v-else-if="part.type === 'approval'" :approval="part.approval" />
         <StatusDivider
             v-else-if="part.type === 'context_compaction'"
@@ -56,19 +86,26 @@
 
 <script setup lang="ts">
     import MarkdownContent from '@components/MarkdownContent.vue';
+    import MiniappArtifactSave from '@components/MiniappArtifactSave.vue';
+    import MiniappConversation from '@components/MiniappConversation.vue';
     import StatusDivider from '@components/ui/status-divider/StatusDivider.vue';
     import { computed } from 'vue';
 
     import { tt } from '@/i18n';
+    import {
+        parseLegacyArtifactContent,
+        parseVisualReplySegments,
+    } from '@/utils/visualReply/protocol';
 
     import GeneratedImage from '../../GeneratedImage.vue';
     import GeneratedImageGrid from './GeneratedImageGrid.vue';
     import type { RenderedMessagePart } from './messageParts';
+    import OpenUIReply from './OpenUIReply.vue';
     import ReasoningBlock from './ReasoningBlock.vue';
     import ToolApprovalHistoryCard from './ToolApprovalHistoryCard.vue';
     import ToolCallItem from './ToolCallItem.vue';
     import UserMessage from './UserMessage.vue';
-    import WidgetFrame from './WidgetFrame.vue';
+    import VisualArtifactFrame from './VisualArtifactFrame.vue';
 
     const props = defineProps<{
         parts: RenderedMessagePart[];
@@ -80,6 +117,29 @@
     type ImagePart = Extract<RenderedMessagePart, { type: 'image' }>;
     const part = computed(() => props.parts[0]!);
     const imageParts = computed(() => props.parts as ImagePart[]);
+    const textSegments = computed(() => {
+        const current = part.value;
+        if (current.type !== 'text' || current.presentation === 'plain') return [];
+
+        return parseVisualReplySegments(current.content).map((segment) => {
+            const start =
+                segment.type === 'markdown' ? Number(segment.id.slice('markdown-'.length)) : 0;
+            const end = start + segment.content.length;
+            const privacyAnnotations =
+                segment.type !== 'markdown'
+                    ? []
+                    : current.privacyAnnotations
+                          .filter(
+                              (annotation) => annotation.start >= start && annotation.end <= end
+                          )
+                          .map((annotation) => ({
+                              ...annotation,
+                              start: annotation.start - start,
+                              end: annotation.end - start,
+                          }));
+            return { ...segment, privacyAnnotations };
+        });
+    });
     const isImageGroup = computed(
         () => props.parts.length > 1 && props.parts.every((item) => item.type === 'image')
     );

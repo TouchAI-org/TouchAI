@@ -7,9 +7,11 @@ import { fileURLToPath } from 'url';
 import { provisionFontForAppRoot } from './e2e-font.js';
 import SpecTimingsReporter from './reporters/spec-timings.js';
 import { readShardPlan, selectShard } from './shard.js';
-import { createAgentFixture } from './test/support/agent-fixture.js';
+import { createAgentFixture, seedIsolatedDatabase } from './test/support/agent-fixture.js';
 import { useIsolatedGlobalShortcut, waitForE2eBridge } from './test/support/desktop.js';
 import { SKILL_FIXTURE_CONTENT, SKILL_FIXTURE_NAME } from './test/support/fixtures.js';
+import { terminateChildProcess } from './test/support/tauri-driver-lifecycle.js';
+import { startRelaunchableApp, waitForRelaunchDebugger } from './test/support/windows-relaunch.js';
 import { allocateE2eDriverPorts, E2E_DRIVER_HOST, waitForE2eDriver } from './wdio.driver.js';
 import {
     resolveE2eAppBinaryPath,
@@ -48,9 +50,12 @@ const selectedSpecs = (() => {
 })();
 
 let tauriDriver;
+let tauriDriverClosePromise;
 let exitRequested = false;
 let sessionRuntimePath;
 let agentFixture;
+let sessionPrepared = false;
+let relaunchJob;
 
 function resolveCargoTargetDirectory() {
     if (process.env.TOUCHAI_CARGO_TARGET_DIR) {
@@ -178,7 +183,14 @@ function resolveNativeDriverPath() {
 
 function closeTauriDriver() {
     exitRequested = true;
-    tauriDriver?.kill();
+    const driver = tauriDriver;
+    if (!driver) return Promise.resolve();
+    if (tauriDriverClosePromise) return tauriDriverClosePromise;
+
+    tauriDriverClosePromise = terminateChildProcess(driver).finally(() => {
+        if (tauriDriver === driver) tauriDriver = undefined;
+    });
+    return tauriDriverClosePromise;
 }
 
 function registerShutdownCleanup(handler) {
@@ -198,7 +210,10 @@ function registerShutdownCleanup(handler) {
 }
 
 registerShutdownCleanup(() => {
-    closeTauriDriver();
+    relaunchJob?.kill();
+    void closeTauriDriver().catch((error) => {
+        console.error('tauri-driver shutdown failed:', error);
+    });
 });
 
 export const config = {
@@ -308,24 +323,33 @@ export const config = {
         assertBuiltAppExists();
         assertE2ePreflight();
     },
-    beforeSession: async (workerConfig, _capabilities, specs) => {
-        assertBuiltAppExists();
+    beforeSession: async (workerConfig, capabilities, specs) => {
+        const cargoTargetDirectory = resolveCargoTargetDirectory();
+        const tempDirectory = resolveTempDirectory();
+        const binary = assertBuiltAppExists();
+        process.env.TOUCHAI_CARGO_TARGET_DIR = cargoTargetDirectory;
+        process.env.TOUCHAI_TEST_TEMP = tempDirectory;
+        fs.mkdirSync(tempDirectory, { recursive: true });
         exitRequested = false;
+        tauriDriverClosePromise = undefined;
+        sessionPrepared = false;
 
         const tauriDriverPath = resolveTauriDriverPath();
         const nativeDriverPath = resolveNativeDriverPath();
 
         sessionRuntimePath = path.resolve(runtimeRoot, `session-${Date.now()}`);
         fs.mkdirSync(sessionRuntimePath, { recursive: true });
-        if (
-            specs.some((spec) =>
-                /(?:agent-core|agent-tools|model-setup|data-management(?:-integrity|-interactions)?)\.e2e\.js$/.test(
-                    spec
-                )
+        const usesAgentFixture = specs.some((spec) =>
+            /(?:agent-core|agent-tools|model-setup|data-management(?:-integrity|-interactions)?)\.e2e\.js$/u.test(
+                spec
             )
-        ) {
+        );
+        if (usesAgentFixture) {
             agentFixture = await createAgentFixture(sessionRuntimePath);
+        } else {
+            seedIsolatedDatabase(path.join(sessionRuntimePath, 'data', 'touchai.db'));
         }
+
         const userHome = path.join(sessionRuntimePath, 'user-home');
         const appData = path.join(userHome, 'AppData', 'Roaming');
         const localAppData = path.join(userHome, 'AppData', 'Local');
@@ -333,6 +357,9 @@ export const config = {
             // Windows rejects known-folder lookups when the isolated profile lacks these folders.
             fs.mkdirSync(appData, { recursive: true });
             fs.mkdirSync(localAppData, { recursive: true });
+            for (const folder of ['Desktop', 'Documents', 'Downloads']) {
+                fs.mkdirSync(path.join(userHome, folder), { recursive: true });
+            }
         }
         const skillDirectory = path.join(userHome, '.agents', 'skills', SKILL_FIXTURE_NAME);
         fs.mkdirSync(skillDirectory, { recursive: true });
@@ -344,12 +371,11 @@ export const config = {
         // than quietly changing the baselines.
         await provisionFontForAppRoot({
             appRoot: sessionRuntimePath,
-            cacheDirectory: path.resolve(resolveCargoTargetDirectory(), 'e2e-font-cache'),
+            cacheDirectory: path.resolve(cargoTargetDirectory, 'e2e-font-cache'),
         });
 
         const webviewUserDataFolder = path.resolve(sessionRuntimePath, 'webview2-user-data');
         fs.mkdirSync(webviewUserDataFolder, { recursive: true });
-
         const { port, nativePort } = await allocateE2eDriverPorts();
         workerConfig.port = port;
         const driverArgs = [
@@ -363,27 +389,47 @@ export const config = {
         // TouchAI.exe must be the application process msedgedriver attaches to.
         // Pass E2E env through tauri-driver so the app inherits TOUCHAI_E2E and
         // applies additionalBrowserArgs in Rust (wry ignores WEBVIEW2_* env alone).
+        const sessionEnv = withE2eWebView2Env(
+            {
+                ...process.env,
+                CARGO_TARGET_DIR: cargoTargetDirectory,
+                TEMP: tempDirectory,
+                TOUCHAI_APP_ROOT: sessionRuntimePath,
+                TOUCHAI_E2E: '1',
+                USERPROFILE: userHome,
+                HOME: userHome,
+                ...(process.platform === 'win32'
+                    ? { APPDATA: appData, LOCALAPPDATA: localAppData }
+                    : {}),
+                TMP: tempDirectory,
+            },
+            { userDataFolder: webviewUserDataFolder }
+        );
+        if (
+            process.platform === 'win32' &&
+            specs.some((spec) => /miniapp-restore\.e2e\.js$/u.test(spec))
+        ) {
+            relaunchJob = await startRelaunchableApp(binary, sessionRuntimePath, sessionEnv);
+            const { debuggerAddress } = await waitForRelaunchDebugger(
+                sessionRuntimePath,
+                undefined,
+                relaunchJob
+            );
+            delete capabilities['tauri:options'];
+            Object.assign(capabilities, {
+                browserName: 'webview2',
+                'wdio:enforceWebDriverClassic': true,
+                'ms:edgeOptions': { debuggerAddress },
+            });
+        }
+
         tauriDriver = spawn(tauriDriverPath, driverArgs, {
             stdio: [null, process.stdout, process.stderr],
-            env: withE2eWebView2Env(
-                {
-                    ...process.env,
-                    CARGO_TARGET_DIR: resolveCargoTargetDirectory(),
-                    TEMP: resolveTempDirectory(),
-                    TOUCHAI_APP_ROOT: sessionRuntimePath,
-                    TOUCHAI_E2E: '1',
-                    USERPROFILE: userHome,
-                    HOME: userHome,
-                    ...(process.platform === 'win32'
-                        ? { APPDATA: appData, LOCALAPPDATA: localAppData }
-                        : {}),
-                    TMP: resolveTempDirectory(),
-                },
-                { userDataFolder: webviewUserDataFolder }
-            ),
+            env: sessionEnv,
         });
 
         tauriDriver.on('error', (error) => {
+            if (exitRequested) return;
             console.error('tauri-driver error:', error);
             process.exit(1);
         });
@@ -402,13 +448,25 @@ export const config = {
             process.exit(1);
         }
     },
-    before: async () => {
+    beforeSuite: async () => {
+        if (sessionPrepared) return;
+        // Service `before` hooks run concurrently. Finish visual-service startup
+        // before switching native WebViews or sending fixture commands.
         await waitForE2eBridge();
         await useIsolatedGlobalShortcut(sessionRuntimePath);
+        sessionPrepared = true;
     },
     afterSession: async () => {
-        closeTauriDriver();
-        await agentFixture?.close();
-        agentFixture = undefined;
+        try {
+            await closeTauriDriver();
+        } finally {
+            if (relaunchJob) {
+                const job = relaunchJob;
+                relaunchJob = undefined;
+                await terminateChildProcess(job);
+            }
+            await agentFixture?.close();
+            agentFixture = undefined;
+        }
     },
 };

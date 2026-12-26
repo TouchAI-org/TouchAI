@@ -9,6 +9,7 @@
     import { log } from '@/app/api/diagnostics';
     import {
         DataManagementError,
+        describeBackupFailure,
         type ImportMode,
         isDatabaseBackupCancelledError,
         isDatabaseBackupCommittedError,
@@ -181,7 +182,8 @@
             if (!isDatabaseBackupCancelledError(error)) {
                 showFeedback(
                     'settings.dataManagement.exportSettings',
-                    storageErrorMessage(error, 'settings.dataManagement.exportFailed'),
+                    describeBackupFailure(error) ??
+                        storageErrorMessage(error, 'settings.dataManagement.exportFailed'),
                     'error'
                 );
             }
@@ -352,7 +354,8 @@
             if (!isDatabaseBackupCancelledError(error)) {
                 showFeedback(
                     'settings.dataManagement.importSettings',
-                    storageErrorMessage(error, 'settings.dataManagement.importFailed'),
+                    describeBackupFailure(error) ??
+                        storageErrorMessage(error, 'settings.dataManagement.importFailed'),
                     'error'
                 );
             }

@@ -234,6 +234,8 @@ describe('user searches in quick search', () => {
             await flushPromises();
 
             expect(mounted.isOpen.value).toBe(false);
+            expect(mounted.result.searchState.value).toBe(outcome === 'empty' ? 'ready' : 'error');
+            expect(mounted.result.results.value).toHaveLength(0);
             expect(completed()).toHaveLength(1);
             expect(completed()[0]?.attributes.has_results).toBe(false);
             expect(telemetry.released).toEqual(['operation-1']);

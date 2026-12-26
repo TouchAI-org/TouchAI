@@ -1,0 +1,22 @@
+{
+    "apiVersion": "1.0.0",
+    "services": {
+        "ui.components": "1.0.0",
+        "storage.instance": "1.0.0",
+        "storage.app": "1.0.0",
+        "configuration.read": "1.0.0",
+        "configuration.subscribe": "1.0.0",
+        "network.request": "1.0.0",
+        "monitor.read": "1.0.0",
+        "notifications.send": "1.0.0",
+        "files.select": "1.0.0",
+        "files.read": "1.0.0",
+        "files.release": "1.0.0",
+        "files.export": "1.0.0",
+        "conversation.publish": "1.0.0",
+        "ai.request": "1.0.0",
+        "surface.open": "1.0.0",
+        "theme.tokens": "1.0.0",
+        "theme.snapshot": "1.0.0"
+    }
+}

@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
-import { type SearchActivationContext } from '@/app/api/search/queries';
+import { type SearchActivationContext, type SearchInputKind } from '@/app/api/search/queries';
 import type { QuickSearchResult } from '@/platform/native';
 import { useQuickSearchLogic } from '@/views/SearchView/components/QuickSearchPanel/composables/useQuickSearchLogic';
 
@@ -13,6 +13,102 @@ afterEach(() => {
 });
 
 describe('given files and a trusted non-file contribution in the same search panel', () => {
+    it.each(['file', 'image'] as const)(
+        'user given pending attachment results when changing to a %s selection before the panel opens then sees current results',
+        async (kind) => {
+            vi.useFakeTimers();
+            const registry = createTestSearchHost({
+                files: {
+                    searchShortcuts: async () => ({
+                        shortcuts: [],
+                        files: [],
+                        total_files: 0,
+                        total_results: 0,
+                        next_offset: 0,
+                    }),
+                    getStatus: async () => ({
+                        provider: 'everything',
+                        db_loaded: true,
+                        index_warmed: true,
+                        last_refresh_ms: null,
+                        last_error: null,
+                    }),
+                    prepareIndex: async () => {},
+                },
+            });
+            const inputKinds = ref<SearchInputKind[]>(['file']);
+            const selectionVersion = ref(1);
+            let release!: () => void;
+            const firstRequest = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            let started = false;
+            const registration = registry.registerProvider({
+                id: 'test-apps',
+                intents: ['launcher'],
+                async search(request) {
+                    if (!started) {
+                        started = true;
+                        await firstRequest;
+                    }
+                    return {
+                        items: [
+                            {
+                                id: 'selected',
+                                kind: 'miniapp',
+                                group: 'miniapp',
+                                label: request.inputKinds?.includes('image')
+                                    ? 'Image extension'
+                                    : 'File extension',
+                            },
+                        ],
+                    };
+                },
+            });
+            const open = ref(false);
+            const mounted = await mountComposable(() =>
+                useQuickSearchLogic(
+                    {
+                        open,
+                        searchQuery: ref('files229'),
+                        enabled: ref(true),
+                        inputKinds,
+                        selectionVersion,
+                        emitOpenUpdate: (value) => {
+                            open.value = value;
+                        },
+                    },
+                    {
+                        search: registry.api,
+                    }
+                )
+            );
+            try {
+                mounted.result.triggerSearch('files229');
+                await vi.advanceTimersByTimeAsync(80);
+                expect(started).toBe(true);
+                expect(open.value).toBe(false);
+                inputKinds.value = [kind];
+                selectionVersion.value++;
+                await vi.advanceTimersByTimeAsync(80);
+                await flushPromises();
+                expect(open.value).toBe(true);
+                const expected = [kind === 'image' ? 'Image extension' : 'File extension'];
+                expect(mounted.result.items.value.map((item) => item.result.label)).toEqual(
+                    expected
+                );
+                release();
+                await flushPromises();
+                expect(mounted.result.items.value.map((item) => item.result.label)).toEqual(
+                    expected
+                );
+            } finally {
+                release();
+                mounted.unmount();
+                registration.dispose();
+            }
+        }
+    );
     it.each([false, true])(
         'user given a slow search with reference mode %s when the same query is requested again then still receives its results',
         async (reference) => {
@@ -162,17 +258,19 @@ describe('given files and a trusted non-file contribution in the same search pan
         const registration = host.registerProvider({
             id: 'test-apps',
             intents: ['launcher'],
-            async search() {
+            async search(request) {
                 return {
-                    items: [
-                        {
-                            id: 'planner',
-                            kind: 'miniapp',
-                            group: 'miniapp',
-                            label: 'Planner',
-                            primaryAction: { kind: 'test.launch' },
-                        },
-                    ],
+                    items: request.inputKinds?.includes('text')
+                        ? [
+                              {
+                                  id: 'planner',
+                                  kind: 'miniapp',
+                                  group: 'miniapp',
+                                  label: 'Planner',
+                                  primaryAction: { kind: 'test.launch' },
+                              },
+                          ]
+                        : [],
                 };
             },
         });
@@ -190,6 +288,7 @@ describe('given files and a trusted non-file contribution in the same search pan
                     open,
                     searchQuery,
                     enabled: ref(true),
+                    inputKinds: ref(['text']),
                     emitOpenUpdate: (value) => {
                         open.value = value;
                     },

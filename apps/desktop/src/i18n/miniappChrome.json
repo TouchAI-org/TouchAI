@@ -1,0 +1,14 @@
+{
+    "en-US": {
+        "close": "Close widget",
+        "move": "Move widget",
+        "moveHint": "Drag or use the arrow keys",
+        "failed": "The application could not be loaded"
+    },
+    "zh-CN": {
+        "close": "关闭挂件",
+        "move": "移动挂件",
+        "moveHint": "拖动或使用方向键",
+        "failed": "应用无法加载"
+    }
+}

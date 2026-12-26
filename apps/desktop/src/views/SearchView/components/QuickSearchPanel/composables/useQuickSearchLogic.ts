@@ -10,6 +10,7 @@ import {
     type SearchActionOutcome,
     type SearchActivationContext,
     type SearchApi,
+    type SearchInputKind,
     type SearchMatch,
     type SearchSnapshot,
     useSearchApi,
@@ -42,6 +43,8 @@ function createContextMenuItems(): ContextMenuItem[] {
 }
 
 interface UseQuickSearchFlowOptions {
+    inputKinds?: Readonly<Ref<readonly SearchInputKind[]>>;
+    selectionVersion?: Readonly<Ref<number>>;
     onActionOutcome?: (outcome: SearchActionOutcome) => void;
     searchQuery: Ref<string>;
     enabled: Ref<boolean>;
@@ -99,6 +102,8 @@ function resolveE2eQuickSearchFallbackResults(query: string): QuickShortcutItem[
 }
 
 interface UseQuickSearchLogicOptions {
+    inputKinds?: Readonly<Ref<readonly SearchInputKind[]>>;
+    selectionVersion?: Readonly<Ref<number>>;
     onActionOutcome?: UseQuickSearchFlowOptions['onActionOutcome'];
     open: Ref<boolean>;
     searchQuery: Ref<string>;
@@ -155,6 +160,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
     // 1. 搜索流程状态
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let lastSearchedQuery = '';
+    let lastSearchedSelection = -1;
     const searchState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
     const clickStats = useQuickSearchClickStats();
     const searchApi = deps.search ?? useSearchApi();
@@ -381,6 +387,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         // 相同查询且已有结果时跳过，避免失焦恢复等场景重复搜索覆盖多页结果。
         if (
             trimmedQuery === lastSearchedQuery &&
+            lastSearchedSelection === (options.selectionVersion?.value ?? 0) &&
             session.snapshot.intent ===
                 (options.referenceMode?.value ? 'file-reference' : 'launcher') &&
             results.value.length > 0 &&
@@ -390,6 +397,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
         }
 
         const reqId = ++requestId.value;
+        lastSearchedSelection = options.selectionVersion?.value ?? 0;
         const searchTrace = createPerfTrace('quickSearch.query');
         // 点击统计与 native 查询并行加载：搜索通常更慢，等结果回来时统计多半已命中缓存。
         // 点击统计预取与原生搜索并行；统计实现不支持预取时退化为串行排序。
@@ -400,6 +408,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
                 query: trimmedQuery,
                 intent: options.referenceMode?.value ? 'file-reference' : 'launcher',
                 limit: PAGE_SIZE,
+                inputKinds: options.inputKinds?.value,
             });
             if (reqId !== requestId.value) return;
             if (snapshot.stale) return;
@@ -492,6 +501,7 @@ function useQuickSearchFlow(options: UseQuickSearchFlowOptions, deps: UseQuickSe
                 query: query.trim(),
                 intent: options.referenceMode?.value ? 'file-reference' : 'launcher',
                 limit: PAGE_SIZE,
+                inputKinds: options.inputKinds?.value,
             })
         ) {
             pendingQuery.value = null;
@@ -885,6 +895,8 @@ export function useQuickSearchLogic(
     const quickSearch = useQuickSearchFlow(
         {
             searchQuery,
+            inputKinds: options.inputKinds,
+            selectionVersion: options.selectionVersion,
             enabled,
             emitOpenUpdate,
             isOpen: open,
@@ -1008,6 +1020,17 @@ export function useQuickSearchLogic(
             quickSearch.scheduleSearch(query);
         },
         { flush: 'post' }
+    );
+
+    watch(
+        [() => options.inputKinds?.value, () => options.selectionVersion?.value],
+        () => {
+            quickSearch.session.cancel();
+            // An eligible query can still be loading before the panel first opens.
+            if (enabled.value && (open.value || searchInFlight.value) && !handoff?.value)
+                quickSearch.scheduleSearch(searchQuery.value);
+        },
+        { flush: 'sync' }
     );
 
     onMounted(() => {

@@ -50,6 +50,9 @@ describe('user navigates the settings sections', () => {
                 .attributes('aria-description')
         ).toBe('Built-in tools');
         expect(
+            wrapper.get('[data-testid="settings-nav-miniapps"]').attributes('aria-description')
+        ).toBe('Miniapps');
+        expect(
             wrapper.get('[data-testid="settings-nav-search"]').attributes('aria-description')
         ).toBe('Search');
         expect(
@@ -83,6 +86,7 @@ describe('user navigates the settings sections', () => {
             'Built-in tools',
             'Search',
             'Browser Control',
+            'Miniapps',
             'Computer control',
             'Skills',
             'MCP tools',
@@ -91,6 +95,9 @@ describe('user navigates the settings sections', () => {
         ]);
         expect(getSettingsNavigationItem('mcp-tools')?.description).toBe(
             'External MCP servers and tool call logs'
+        );
+        expect(getSettingsNavigationItem('miniapps')?.description).toBe(
+            'Local packages and declarations'
         );
         expect(getSettingsNavigationItem('data-management')?.description).toBe(
             'Local data, backup, diagnostics, and analytics'

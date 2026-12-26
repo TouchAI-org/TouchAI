@@ -27,6 +27,14 @@ export type { WebSearchActivityEvent } from '@/modules/tools/public';
  */
 export enum AppEvent {
     WEB_SEARCH_ACTIVITY = 'web-search:activity',
+    MINIAPP_REVOKED = 'miniapp-revoked',
+    MINIAPP_INSTANCE_STOPPED = 'miniapp-instance-stopped',
+    MINIAPP_CATALOG_CHANGED = 'miniapp-catalog-changed',
+    MINIAPP_CONVERSATION_CHANGED = 'miniapp-conversation-changed',
+    MINIAPP_INSTANCE_CHANGED = 'miniapp-instance-changed',
+    MINIAPP_AI_REQUESTED = 'miniapp-ai-requested',
+    MINIAPP_SURFACE_REQUESTED = 'miniapp-surface-requested',
+    MINIAPP_CONFIGURATION_CHANGED = 'miniapp-configuration-changed',
     // MCP 事件
     MCP_STATUS = 'mcp:status',
 
@@ -220,6 +228,22 @@ export interface SessionTaskUsageProgressEvent {
  */
 export interface AppEventMap {
     [AppEvent.WEB_SEARCH_ACTIVITY]: WebSearchActivityEvent;
+    [AppEvent.MINIAPP_REVOKED]: string;
+    [AppEvent.MINIAPP_INSTANCE_STOPPED]: { appId: string; instanceId: string };
+    [AppEvent.MINIAPP_CATALOG_CHANGED]: null;
+    [AppEvent.MINIAPP_CONVERSATION_CHANGED]: { sessionId: number };
+    [AppEvent.MINIAPP_INSTANCE_CHANGED]: {
+        appId: string;
+        instanceId: string;
+        error: string | null;
+    };
+    [AppEvent.MINIAPP_AI_REQUESTED]: null;
+    [AppEvent.MINIAPP_SURFACE_REQUESTED]: null;
+    [AppEvent.MINIAPP_CONFIGURATION_CHANGED]: {
+        nonce: string;
+        schemaDigest: string;
+        generation: number;
+    };
     // MCP 事件
     [AppEvent.MCP_STATUS]: McpStatusChangeEvent;
 

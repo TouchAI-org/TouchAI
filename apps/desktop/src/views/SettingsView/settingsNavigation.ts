@@ -8,6 +8,7 @@ export type NavigationSection =
     | 'ai-services'
     | 'usage'
     | 'built-in-tools'
+    | 'miniapps'
     | 'computer-use'
     | 'search'
     | 'browser'
@@ -90,6 +91,12 @@ const settingsNavigationDefinitions: SettingsNavigationGroupDefinition[] = [
                 icon: 'globe',
                 labelKey: 'settings.nav.browser.label',
                 descriptionKey: 'settings.nav.browser.description',
+            },
+            {
+                id: 'miniapps',
+                icon: 'blocks',
+                labelKey: 'settings.nav.miniapps.label',
+                descriptionKey: 'settings.nav.miniapps.description',
             },
             {
                 id: 'computer-use',

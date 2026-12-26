@@ -11,6 +11,7 @@ import { useIsolatedGlobalShortcut } from '../../e2e-tests/test/support/desktop.
 import {
     resolveE2eAppBinaryPath,
     resolveE2eCargoProfile,
+    resolveE2eDriverPorts,
     resolveE2eRuntimeDirectory,
     resolveTauriBuildArgs,
 } from '../../e2e-tests/wdio.paths.js';
@@ -75,6 +76,28 @@ afterEach(() => {
 });
 
 describe('user starts desktop tests with a built application', () => {
+    it('user given default driver settings when starting desktop tests then uses the standard driver ports', () => {
+        expect(resolveE2eDriverPorts({})).toEqual({ port: 4444, nativePort: 4445 });
+    });
+
+    it('user given an occupied default port when choosing separate ports then uses that isolated driver pair', () => {
+        expect(
+            resolveE2eDriverPorts({
+                TOUCHAI_E2E_DRIVER_PORT: '44770',
+                TOUCHAI_E2E_NATIVE_DRIVER_PORT: '44771',
+            })
+        ).toEqual({ port: 44770, nativePort: 44771 });
+    });
+
+    it.each(['0', '65536', '1.5', 'invalid', '4445'])(
+        'user given an invalid or conflicting driver port %s when starting then receives a configuration error',
+        (port) => {
+            expect(() => resolveE2eDriverPorts({ TOUCHAI_E2E_DRIVER_PORT: port })).toThrow(
+                'distinct TCP ports'
+            );
+        }
+    );
+
     it('user gets the debug application when starting tests without a custom build profile', () => {
         const env = {};
 

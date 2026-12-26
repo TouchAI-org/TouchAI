@@ -37,6 +37,12 @@ function getActionIndex(job: WorkflowJob, action: string): number {
     return index;
 }
 
+function getStepIndex(job: WorkflowJob, name: string): number {
+    const index = job.steps.findIndex((step) => step.name === name);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return index;
+}
+
 function getRun(step: WorkflowStep): string {
     expect(typeof step.run).toBe('string');
     return step.run ?? '';
@@ -233,6 +239,159 @@ describe('user prepares pnpm before restoring its cache', () => {
     });
 });
 
+describe('user runs desktop E2E from one freshly built application', () => {
+    it('user given a CI E2E run then builds the app once and reuses it for every shard', () => {
+        const workflow = readWorkflow('e2e-smoke.yml');
+        const buildJob = getJob(workflow, 'desktop-e2e-build');
+        const shardJob = getJob(workflow, 'desktop-e2e-shard');
+        const node = getActionStep(buildJob, 'actions/setup-node');
+        const build = getNamedStep(buildJob, 'Build desktop smoke app');
+        const buildIndex = getStepIndex(buildJob, 'Build desktop smoke app');
+        const upload = getNamedStep(buildJob, 'Upload the built application');
+        const runIndex = getStepIndex(shardJob, 'Run desktop smoke tests');
+        const updateIndex = getStepIndex(shardJob, 'Regenerate visual baselines');
+        const run = getNamedStep(shardJob, 'Run desktop smoke tests');
+        const update = getNamedStep(shardJob, 'Regenerate visual baselines');
+
+        expect(node.with?.cache).toBeUndefined();
+        expect(node.with?.['package-manager-cache']).toBe(false);
+        expect(buildJob.env).toMatchObject({ TOUCHAI_DISABLE_ANALYTICS: '1' });
+        expect(shardJob.env).toMatchObject({ TOUCHAI_DISABLE_ANALYTICS: '1' });
+        expect(build.if).toBeUndefined();
+        expect(buildIndex).toBeGreaterThan(getStepIndex(buildJob, 'Install frontend dependencies'));
+        expect(buildIndex).toBeLessThan(getStepIndex(buildJob, 'Upload the built application'));
+        expect(getStepIndex(shardJob, 'Download the built application')).toBeLessThan(
+            getStepIndex(shardJob, 'Run desktop smoke tests')
+        );
+        expect(buildJob.strategy?.matrix).toBeUndefined();
+        expect(shardJob.strategy).toMatchObject({ matrix: { shard: [1, 2, 3] } });
+        expect(getRun(build).trim()).toBe(
+            'pnpm tauri build --debug --no-bundle -- --profile ci-check'
+        );
+        expect(build.env).toMatchObject({
+            CARGO_TARGET_DIR: '${{ github.workspace }}/${{ env.TOUCHAI_CARGO_TARGET_DIR }}',
+            TEMP: '${{ runner.temp }}',
+            TMP: '${{ runner.temp }}',
+        });
+        expect(upload.with?.name).toBe('e2e-app');
+        expect(upload['if']).toBeUndefined();
+        expect(runIndex).toBeGreaterThan(getStepIndex(shardJob, 'Configure Edge WebDriver'));
+        expect(updateIndex).toBeGreaterThan(getStepIndex(shardJob, 'Configure Edge WebDriver'));
+        expect(runIndex).toBeLessThan(updateIndex);
+
+        const skipBuildSteps = shardJob.steps.filter(
+            (step) =>
+                step.env !== undefined &&
+                Object.prototype.hasOwnProperty.call(step.env, 'TOUCHAI_E2E_SKIP_BUILD')
+        );
+
+        expect(skipBuildSteps.map((step) => step.name)).toEqual([
+            'Run desktop smoke tests',
+            'Regenerate visual baselines',
+        ]);
+        expect(run.env?.TOUCHAI_E2E_SKIP_BUILD).toBe('1');
+        expect(update.env?.TOUCHAI_E2E_SKIP_BUILD).toBe('1');
+        expect(build.env?.TOUCHAI_E2E_SKIP_BUILD).toBeUndefined();
+    });
+
+    it('user given the E2E workflow when running a desktop test then preserves specs and reports', async () => {
+        const workflow = readWorkflow('e2e-smoke.yml');
+        const shardJob = getJob(workflow, 'desktop-e2e-shard');
+        const reportJob = getJob(workflow, 'desktop-e2e-report');
+        const run = getNamedStep(shardJob, 'Run desktop smoke tests');
+        const update = getNamedStep(shardJob, 'Regenerate visual baselines');
+        const wdio = readFileSync(
+            resolve(repositoryRoot, 'apps/desktop/e2e-tests/wdio.conf.js'),
+            'utf8'
+        );
+        const shardModule = await import('../../../apps/desktop/e2e-tests/shard.js');
+        const shardPlan = shardModule.readShardPlan(
+            resolve(repositoryRoot, 'apps/desktop/e2e-tests/shard-plan.json')
+        );
+        const placements = shardModule.verifyShardPlan(shardPlan);
+
+        expect(run.id).toBe('tests');
+        expect(run.if).toBe('${{ !inputs.update_visual_baselines }}');
+        expect(getRun(run).trim()).toBe('pnpm test:e2e');
+        expect(update.if).toBe('${{ inputs.update_visual_baselines }}');
+        expect(getRun(update).trim()).toBe('pnpm --filter @touchai/desktop test:e2e:visual:update');
+        expect(wdio).toContain('selectShard(readShardPlan(), process.env.TOUCHAI_E2E_SHARD)');
+        expect(placements.size).toBeGreaterThan(0);
+        const miniappSpecs = [
+            'miniapp-configuration.e2e.js',
+            'miniapp-search-files.e2e.js',
+            'miniapp-authoring.e2e.js',
+            'miniapp-ai-lifecycle.e2e.js',
+            'miniapp-restore.e2e.js',
+        ];
+        for (const spec of miniappSpecs) {
+            expect(
+                shardPlan.shards.some((shard: { isolated: string[] }) =>
+                    shard.isolated.includes(spec)
+                ),
+                `${spec} gets a fresh native desktop session`
+            ).toBe(true);
+        }
+        expect(wdio).toContain('autoSaveBaseline: updateVisualBaselines');
+        expect(wdio).toContain('compareOptions');
+
+        const gather = getNamedStep(shardJob, 'Gather the diff images');
+        expect(gather.if).toBe('${{ !cancelled() && !inputs.update_visual_baselines }}');
+        expect(gather.shell).toBe('pwsh');
+        expect(gather['continue-on-error']).toBeUndefined();
+
+        const publish = getNamedStep(reportJob, 'Publish the diff images');
+        expect(publish.if).toBe('${{ !cancelled() && !inputs.update_visual_baselines }}');
+        expect(publish.shell).toBeUndefined();
+        expect(publish['continue-on-error']).toBeUndefined();
+        expect(publish['working-directory']).toBe('apps/desktop');
+        expect(publish.env).toMatchObject({
+            UI_PREVIEW_TOKEN: '${{ secrets.UI_PREVIEW_TOKEN }}',
+        });
+
+        const summarise = getNamedStep(reportJob, 'Summarise the visual differences');
+        expect(summarise.if).toBe('${{ !cancelled() && !inputs.update_visual_baselines }}');
+        expect(summarise.shell).toBeUndefined();
+        expect(summarise['continue-on-error']).toBeUndefined();
+        expect(summarise.env?.VISUAL_TESTS_OUTCOME).toBe(
+            "${{ needs['desktop-e2e-shard'].result }}"
+        );
+
+        const uploadBaselines = getNamedStep(reportJob, 'Upload visual baselines');
+        expect(uploadBaselines.if).toBe('${{ inputs.update_visual_baselines }}');
+        expect(uploadBaselines['continue-on-error']).toBeUndefined();
+        expect(uploadBaselines.uses).toMatch(/^actions\/upload-artifact@/);
+        expect(uploadBaselines.with).toEqual({
+            name: 'visual-baselines',
+            path: 'visual-baselines/',
+            'if-no-files-found': 'ignore',
+        });
+
+        const uploadDiffs = getNamedStep(shardJob, 'Upload the visual diffs');
+        expect(uploadDiffs.if).toBe('${{ failure() && !inputs.update_visual_baselines }}');
+        expect(uploadDiffs['continue-on-error']).toBeUndefined();
+        expect(uploadDiffs.uses).toMatch(/^actions\/upload-artifact@/);
+        expect(uploadDiffs.with).toEqual({
+            name: 'e2e-visual-diffs-${{ matrix.shard }}',
+            path: '${{ runner.temp }}/visual-diffs/',
+            'if-no-files-found': 'ignore',
+            'retention-days': 3,
+        });
+    });
+
+    it('user given a runner without tauri-driver when starting a shard then installs the pinned driver', () => {
+        const job = getJob(readWorkflow('e2e-smoke.yml'), 'desktop-e2e-shard');
+        const install = getNamedStep(job, 'Install tauri-driver');
+        const source = getRun(install);
+
+        expect(install.shell).toBe('pwsh');
+        expect(source).toContain(
+            'if (-not (Get-Command tauri-driver -ErrorAction SilentlyContinue))'
+        );
+        expect(source).toContain('cargo install tauri-driver --version 2.1.0 --locked');
+        expect(source).toContain('tauri-driver --help');
+    });
+});
 describe('user records the UI preview from the supported macOS ffmpeg', () => {
     it('user sees ffmpeg installed only through ffmpeg@7 with explicit tool paths', () => {
         const workflow = readWorkflow('ui-preview.yml');
