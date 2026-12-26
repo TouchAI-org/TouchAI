@@ -152,6 +152,19 @@ for (const channel of ['chrome', 'msedge']) {
             assert.deepEqual(confirmations, []);
         });
 
+        it('user gets no candidate Given another control in the same card is saved, When the clicked bookmark stays unsaved, Then no candidate is emitted', async () => {
+            await page.locator('#bookmark').click();
+            await page.locator('#target-card').evaluate((card) => {
+                const unrelatedBookmark = document.createElement('button');
+                unrelatedBookmark.setAttribute('aria-label', '已加入书签');
+                unrelatedBookmark.setAttribute('aria-pressed', 'true');
+                card.append(unrelatedBookmark);
+            });
+            await settle();
+
+            assert.deepEqual(confirmations, []);
+        });
+
         it('user gets no candidate Given a different status is visible, When its bookmark is clicked, Then no candidate is emitted for the current status', async () => {
             await page.locator('ol').evaluate((list) => {
                 const card = document.createElement('li');
