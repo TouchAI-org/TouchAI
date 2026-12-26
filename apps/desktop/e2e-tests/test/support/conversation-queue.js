@@ -270,53 +270,9 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
         { timeoutMsg: 'The queued-message drag targets did not reach stable positions.' }
     );
 
-    const [sourceRect, targetRect] = settledRects;
+    const [sourceRect] = settledRects;
     const sourceX = Math.round(sourceRect.left + sourceRect.width / 2);
     const sourceY = Math.round(sourceRect.top + sourceRect.height / 2);
-    // Sortable uses the target midpoint to choose before/after insertion. Aim
-    // inside the target half of the actual drag handle, and avoid points where
-    // the sticky conversation toolbar covers that handle.
-    const dropPoint = await browser.execute(
-        (bubble, placeBefore) => {
-            const item = bubble.closest('[data-queue-message]');
-            const handle = item?.querySelector('[data-queue-drag-handle]');
-            if (!item || !handle) return null;
-            const { left, top, width, height } = handle.getBoundingClientRect();
-            const x = Math.round(left + width / 2);
-            const fractions = placeBefore
-                ? [0.4, 0.35, 0.45, 0.3, 0.25]
-                : [0.6, 0.65, 0.55, 0.7, 0.75];
-            for (const fraction of fractions) {
-                const y = Math.round(top + height * fraction);
-                if (
-                    document.elementFromPoint(x, y)?.closest('[data-queue-drag-handle]') === handle
-                ) {
-                    return { x, y, fraction };
-                }
-            }
-            return {
-                error: 'The queue drag handle has no unobstructed point in the requested drop half.',
-                handle: { left, top, width, height },
-                candidates: fractions.map((fraction) => {
-                    const y = Math.round(top + height * fraction);
-                    const hit = document.elementFromPoint(x, y);
-                    return {
-                        x,
-                        y,
-                        fraction,
-                        hit: hit?.className ?? hit?.tagName ?? null,
-                    };
-                }),
-            };
-        },
-        targetBubble,
-        sourceRect.top > targetRect.top
-    );
-    if (!dropPoint || 'error' in dropPoint) {
-        throw new Error(`The queue drag target was obstructed: ${JSON.stringify(dropPoint)}.`);
-    }
-    const { x: targetX, y: targetY } = dropPoint;
-
     try {
         await browser.performActions([
             {
@@ -367,47 +323,107 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
             }
         );
 
-        await browser.performActions([
-            {
-                type: 'pointer',
-                id: 'pending-queue-drag',
-                parameters: { pointerType: 'mouse' },
-                actions: [
-                    {
-                        type: 'pointerMove',
-                        duration: 280,
-                        origin: 'viewport',
-                        x: targetX,
-                        y: targetY,
-                    },
-                    { type: 'pause', duration: 120 },
-                ],
-            },
-        ]);
-        await browser.waitUntil(
-            () =>
-                browser.execute(
-                    (sourceId, targetId) => {
-                        const list = document.querySelector('[data-testid="pending-queue-list"]');
-                        if (!list) return false;
-                        const ids = Array.from(list.children)
-                            .filter((element) => element.hasAttribute('data-queue-message'))
-                            .map((element) => element.getAttribute('data-queue-message'));
-                        return (
-                            ids.indexOf(sourceId) >= 0 &&
-                            ids.indexOf(targetId) >= 0 &&
-                            ids.indexOf(sourceId) < ids.indexOf(targetId)
-                        );
-                    },
-                    source.id,
-                    target.id
-                ),
-            {
-                timeout: 5000,
-                interval: 50,
-                timeoutMsg: 'The queue did not move its drop placeholder above the target.',
+        let expectedSourceIndex = await browser.execute((sourceId) => {
+            const list = document.querySelector('[data-testid="pending-queue-list"]');
+            if (!list) return -1;
+            return Array.from(list.children)
+                .filter((element) => element.hasAttribute('data-queue-message'))
+                .findIndex((element) => element.getAttribute('data-queue-message') === sourceId);
+        }, source.id);
+        const targetIndex = await browser.execute((targetId) => {
+            const list = document.querySelector('[data-testid="pending-queue-list"]');
+            if (!list) return -1;
+            return Array.from(list.children)
+                .filter((element) => element.hasAttribute('data-queue-message'))
+                .findIndex((element) => element.getAttribute('data-queue-message') === targetId);
+        }, target.id);
+        if (expectedSourceIndex < 0 || targetIndex < 0 || expectedSourceIndex === targetIndex) {
+            throw new Error(
+                `The queued-message drag order was invalid: source=${expectedSourceIndex}, target=${targetIndex}.`
+            );
+        }
+
+        const direction = Math.sign(targetIndex - expectedSourceIndex);
+        while (expectedSourceIndex !== targetIndex) {
+            const dropPoint = await browser.execute(
+                (sourceId, stepDirection) => {
+                    const list = document.querySelector('[data-testid="pending-queue-list"]');
+                    if (!list) return null;
+                    const items = Array.from(list.children).filter((element) =>
+                        element.hasAttribute('data-queue-message')
+                    );
+                    const sourceIndex = items.findIndex(
+                        (element) => element.getAttribute('data-queue-message') === sourceId
+                    );
+                    const adjacentItem = items[sourceIndex + stepDirection];
+                    const handle = adjacentItem?.querySelector('[data-queue-drag-handle]');
+                    if (!handle) return null;
+
+                    const { left, top, width, height } = handle.getBoundingClientRect();
+                    const x = Math.round(left + width / 2);
+                    const fractions = stepDirection < 0 ? [0.4, 0.35, 0.45] : [0.6, 0.65, 0.55];
+                    for (const fraction of fractions) {
+                        const y = Math.round(top + height * fraction);
+                        if (
+                            document.elementFromPoint(x, y)?.closest('[data-queue-drag-handle]') ===
+                            handle
+                        ) {
+                            return { x, y, fraction };
+                        }
+                    }
+                    return null;
+                },
+                source.id,
+                direction
+            );
+            if (!dropPoint) {
+                throw new Error(
+                    `The adjacent queue row has no unobstructed drag point at index ${expectedSourceIndex + direction}.`
+                );
             }
-        );
+
+            await browser.performActions([
+                {
+                    type: 'pointer',
+                    id: 'pending-queue-drag',
+                    parameters: { pointerType: 'mouse' },
+                    actions: [
+                        {
+                            type: 'pointerMove',
+                            duration: 180,
+                            origin: 'viewport',
+                            x: dropPoint.x,
+                            y: dropPoint.y,
+                        },
+                        { type: 'pause', duration: 120 },
+                    ],
+                },
+            ]);
+
+            expectedSourceIndex += direction;
+            await browser.waitUntil(
+                () =>
+                    browser.execute(
+                        (sourceId, index) => {
+                            const list = document.querySelector(
+                                '[data-testid="pending-queue-list"]'
+                            );
+                            if (!list) return false;
+                            const items = Array.from(list.children).filter((element) =>
+                                element.hasAttribute('data-queue-message')
+                            );
+                            return items[index]?.getAttribute('data-queue-message') === sourceId;
+                        },
+                        source.id,
+                        expectedSourceIndex
+                    ),
+                {
+                    timeout: 5000,
+                    interval: 50,
+                    timeoutMsg: `The queue did not move its placeholder to index ${expectedSourceIndex}.`,
+                }
+            );
+        }
         await beforeDrop?.();
     } finally {
         try {
