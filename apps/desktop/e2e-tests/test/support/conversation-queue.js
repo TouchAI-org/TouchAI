@@ -274,27 +274,29 @@ export async function dragQueuedMessage(source, target, beforeDrop) {
     const sourceX = Math.round(sourceRect.left + sourceRect.width / 2);
     const sourceY = Math.round(sourceRect.top + sourceRect.height / 2);
     // Sortable uses the target midpoint to choose before/after insertion. Aim
-    // inside the target half that represents the requested direction. Use the
-    // full draggable row and verify the point is not covered by the sticky
-    // conversation toolbar before beginning the drag.
+    // inside the target half of the actual drag handle, and avoid points where
+    // the sticky conversation toolbar covers that handle.
     const dropPoint = await browser.execute(
         (bubble, placeBefore) => {
             const item = bubble.closest('[data-queue-message]');
-            if (!item) return null;
-            const { left, top, width, height } = item.getBoundingClientRect();
+            const handle = item?.querySelector('[data-queue-drag-handle]');
+            if (!item || !handle) return null;
+            const { left, top, width, height } = handle.getBoundingClientRect();
             const x = Math.round(left + width / 2);
             const fractions = placeBefore
                 ? [0.4, 0.35, 0.45, 0.3, 0.25]
                 : [0.6, 0.65, 0.55, 0.7, 0.75];
             for (const fraction of fractions) {
                 const y = Math.round(top + height * fraction);
-                if (document.elementFromPoint(x, y)?.closest('[data-queue-message]') === item) {
+                if (
+                    document.elementFromPoint(x, y)?.closest('[data-queue-drag-handle]') === handle
+                ) {
                     return { x, y, fraction };
                 }
             }
             return {
-                error: 'The target queue row has no unobstructed point in the requested drop half.',
-                row: { left, top, width, height },
+                error: 'The queue drag handle has no unobstructed point in the requested drop half.',
+                handle: { left, top, width, height },
                 candidates: fractions.map((fraction) => {
                     const y = Math.round(top + height * fraction);
                     const hit = document.elementFromPoint(x, y);
