@@ -20,3 +20,8 @@ mod embedded_rtk {
 mod embedded_rg {
     include!(concat!(env!("OUT_DIR"), "/rg-binary.rs"));
 }
+
+#[allow(dead_code)]
+mod embedded_native_host {
+    include!(concat!(env!("OUT_DIR"), "/native-host-binary.rs"));
+}

@@ -28,6 +28,7 @@ const ciResultVariables = [
     'SITE_BUILD_RESULT',
     'RUST_CHECKS_RESULT',
     'RUST_PLATFORM_RESULT',
+    'NATIVE_HOST_TESTS_RESULT',
     'BUILD_WINDOWS_RESULT',
     'RELEASE_NOTES_RESULT',
 ] as const;
@@ -79,6 +80,11 @@ const ciRequiredJobs = [
         variable: 'RUST_PLATFORM_RESULT',
         label: 'Rust platform checks',
     },
+    {
+        name: 'native-host-tests',
+        variable: 'NATIVE_HOST_TESTS_RESULT',
+        label: 'native host tests',
+    },
 ] as const;
 
 const ciObservedJobs = [
@@ -119,6 +125,11 @@ const ciObservedJobs = [
         name: 'rust-platform',
         variable: 'RUST_PLATFORM_RESULT',
         label: 'Rust platform checks',
+    },
+    {
+        name: 'native-host-tests',
+        variable: 'NATIVE_HOST_TESTS_RESULT',
+        label: 'native host tests',
     },
     {
         name: 'build-windows',
@@ -269,6 +280,7 @@ function ciEnvironment(overrides: GateEnvironment = {}) {
             DOCS_ONLY: 'false',
             DESKTOP_CHANGED: 'false',
             RUST_CHANGED: 'false',
+            NATIVE_HOST_CHANGED: 'false',
             SITE_CHANGED: 'false',
             RELEASE_NOTES_CHANGED: 'false',
             ...Object.fromEntries(ciResultVariables.map((variable) => [variable, 'skipped'])),
@@ -293,6 +305,7 @@ function ciAllApplicableSuccess(overrides: GateEnvironment = {}) {
         DOCS_ONLY: 'false',
         DESKTOP_CHANGED: 'true',
         RUST_CHANGED: 'true',
+        NATIVE_HOST_CHANGED: 'true',
         SITE_CHANGED: 'true',
         RELEASE_NOTES_CHANGED: 'true',
         CHANGES_RESULT: 'success',
@@ -305,6 +318,7 @@ function ciAllApplicableSuccess(overrides: GateEnvironment = {}) {
         SITE_BUILD_RESULT: 'success',
         RUST_CHECKS_RESULT: 'success',
         RUST_PLATFORM_RESULT: 'success',
+        NATIVE_HOST_TESTS_RESULT: 'success',
         BUILD_WINDOWS_RESULT: 'skipped',
         RELEASE_NOTES_RESULT: 'success',
         ...overrides,
@@ -407,7 +421,37 @@ describe('user completes required CI validation', () => {
 
         expect(result.status).toBe(0);
         expect(result.output).toContain('rust-checks -> success');
+        expect(result.output).toContain('native-host-tests -> success');
         expect(result.output).toContain('site-build -> success');
+    });
+
+    it('user sees native-host changes fail the final gate when cross-platform tests are skipped', () => {
+        const result = runCi(ciAllApplicableSuccess({ NATIVE_HOST_TESTS_RESULT: 'skipped' }));
+
+        expectGateFailure(result, [
+            'native-host-tests -> skipped',
+            'One or more required CI jobs did not pass.',
+        ]);
+    });
+
+    it('user sees native-host changes on a main push require the host tests', () => {
+        const result = runCi(
+            ciEnvironment({
+                EVENT_NAME: 'push',
+                DOCS_ONLY: 'false',
+                DESKTOP_CHANGED: 'false',
+                NATIVE_HOST_CHANGED: 'true',
+                SITE_CHANGED: 'false',
+                CHANGES_RESULT: 'success',
+                WORKFLOW_LINT_RESULT: 'success',
+                NATIVE_HOST_TESTS_RESULT: 'skipped',
+            })
+        );
+
+        expectGateFailure(result, [
+            'native-host-tests -> skipped',
+            'One or more required CI jobs did not pass.',
+        ]);
     });
 
     it('user sees push runs ignore PR-only checks but require the main Windows build after desktop changes', () => {
@@ -431,6 +475,7 @@ describe('user completes required CI validation', () => {
 
         expect(result.status).toBe(0);
         expect(result.output).toContain('build-windows -> success');
+        expect(result.output).not.toContain('native-host-tests ->');
         expect(result.output).not.toContain('conventional-commits -> success');
         expect(result.output).not.toContain('dependency-review -> success');
     });
@@ -714,6 +759,18 @@ describe('user cannot bypass required gates with malformed change classification
             value: 'invalid',
             state: 'invalid',
             classification: 'desktop classification',
+        },
+        {
+            output: 'native_host_changed',
+            value: undefined,
+            state: 'missing',
+            classification: 'native host classification',
+        },
+        {
+            output: 'native_host_changed',
+            value: 'invalid',
+            state: 'invalid',
+            classification: 'native host classification',
         },
         {
             output: 'site_changed',
