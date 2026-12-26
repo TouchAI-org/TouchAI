@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { type ParsedNode, parseMarkdownToStructure } from 'markstream-vue';
 import { describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 vi.mock('markstream-vue', async (importOriginal) => {
     const original = await importOriginal<typeof import('markstream-vue')>();
@@ -14,6 +15,7 @@ vi.mock('markstream-vue', async (importOriginal) => {
                 'nodes',
                 'final',
                 'mode',
+                'customId',
                 'customMarkdownIt',
                 'renderCodeBlocksAsPre',
                 'smoothStreaming',
@@ -31,7 +33,7 @@ vi.mock('@/app/api/windows/notifications', () => ({ notify: vi.fn() }));
 
 import MarkdownContent from '@components/MarkdownContent.vue';
 
-import { streamingMarkdownParser } from '@/utils/markdown/parserSetup';
+import { finishedMarkdownParser } from '@/utils/markdown/parserSetup';
 
 const mathSource =
     '用两�?`$$` 包裹：\n\n' +
@@ -243,7 +245,7 @@ describe('MarkdownContent with the real streaming parser', () => {
         }
     });
 
-    it('user given streaming text gets incoming chunks without a typewriter cursor or character pacing', async () => {
+    it('user given an inactive stream sees settled content without legacy typing effects', async () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: 'Streaming answer', final: false },
         });
@@ -252,12 +254,13 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBe('Streaming answer');
             expect(renderer.props('nodes')).toBeUndefined();
             expect(renderer.props('mode')).toBe('chat');
+            expect(renderer.props('customId')).toBe('touchai');
             const customizeParser = renderer.props('customMarkdownIt') as (
                 markdown: unknown
             ) => unknown;
-            expect(customizeParser({})).toBe(streamingMarkdownParser);
+            expect(customizeParser({})).toBe(finishedMarkdownParser);
             expect(renderer.props('smoothStreaming')).toBe(false);
-            expect(renderer.props('typewriter')).toBe(false);
+            expect(renderer.props('typewriter')).toBeUndefined();
             expect(renderer.props('fade')).toBe(false);
             expect(renderer.props('batchRendering')).toBe(false);
             expect(renderer.props('parseCoalesceMs')).toBe(16);
@@ -267,6 +270,149 @@ describe('MarkdownContent with the real streaming parser', () => {
             expect(renderer.props('content')).toBe(burst);
         } finally {
             wrapper.unmount();
+        }
+    });
+
+    it('user given an active stream, when content arrives, then renders through the incremental path', async () => {
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Streaming answer', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+        try {
+            expect(renderer.props('customId')).toBe('touchai-stream');
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
+            expect(renderer.props('fade')).toBe(true);
+
+            await wrapper.setProps({ content: 'Streaming answer with more text' });
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given a formatted streaming answer, when chunks arrive within one parse window, then renders the latest coalesced content', async () => {
+        vi.useFakeTimers();
+        let nextFrameId = 0;
+        const frames = new Map<number, FrameRequestCallback>();
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+            const id = ++nextFrameId;
+            frames.set(id, callback);
+            return id;
+        });
+        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+            frames.delete(id);
+        });
+
+        const initial = 'Intro **bold**';
+        const firstChunk = `${initial} first`;
+        const latestChunk = `${initial} latest`;
+        const wrapper = mount(MarkdownContent, {
+            props: { content: initial, final: false, streaming: false, parseCoalesceMs: 80 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        const advanceFrame = async () => {
+            const callbacks = [...frames.values()];
+            frames.clear();
+            callbacks.forEach((callback) => callback(16));
+            await nextTick();
+        };
+
+        try {
+            await wrapper.setProps({ streaming: true });
+            expect(renderer.props('content')).toBe(initial);
+
+            await wrapper.setProps({ content: firstChunk });
+            await advanceFrame();
+            expect(renderer.props('content')).toBe(initial);
+
+            await wrapper.setProps({ content: latestChunk });
+            await advanceFrame();
+            expect(renderer.props('content')).toBe(initial);
+
+            await vi.advanceTimersByTimeAsync(79);
+            expect(renderer.props('content')).toBe(initial);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(renderer.props('content')).toBe(latestChunk);
+
+            const terminal = `${latestChunk} terminal`;
+            await wrapper.setProps({ content: terminal, final: true, streaming: false });
+            expect(renderer.props('content')).toBe(terminal);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
+    it('user given a finished stream during its reveal window, when the answer settles, then keeps the incremental renderer until the reveal ends', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: 'Streaming answer', final: false, streaming: true },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            await wrapper.setProps({ final: true, streaming: false });
+            expect(renderer.props('customId')).toBe('touchai-stream');
+            expect(renderer.props('customMarkdownIt')).toBeUndefined();
+
+            await vi.advanceTimersByTimeAsync(151);
+            expect(renderer.props('customId')).toBe('touchai');
+            expect(renderer.props('customMarkdownIt')).toEqual(expect.any(Function));
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
+    it('user given a long plain answer, when text arrives continuously, then keeps the visible paragraphs responsive', async () => {
+        vi.useFakeTimers();
+        vi.mocked(parseMarkdownToStructure).mockClear();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            let content = '';
+            for (let index = 0; index < 80; index += 1) {
+                content += '这是一段持续到达的普通回答，用于验证长文本不会反复阻塞界面。';
+                await wrapper.setProps({ content });
+            }
+            await vi.advanceTimersByTimeAsync(100);
+
+            const nodes = renderer.props('nodes') as ParsedNode[];
+            expect(nodes).toHaveLength(1);
+            expect(nodes[0]).toMatchObject({
+                type: 'paragraph',
+                raw: content,
+                children: [{ type: 'text', content, raw: content }],
+            });
+            expect(parseMarkdownToStructure).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given plain text that resembles Markdown, when it arrives, then preserves Markdown structures through the parser', async () => {
+        vi.useFakeTimers();
+        vi.mocked(parseMarkdownToStructure).mockClear();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
+
+        try {
+            await wrapper.setProps({ content: '# Title' });
+            await vi.advanceTimersByTimeAsync(20);
+            await nextTick();
+            expect(renderer.props('nodes')).toEqual(
+                expect.arrayContaining([expect.objectContaining({ type: 'heading' })])
+            );
+            expect(parseMarkdownToStructure).toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
         }
     });
 

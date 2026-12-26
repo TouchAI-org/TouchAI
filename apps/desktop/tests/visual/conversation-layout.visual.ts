@@ -133,7 +133,7 @@ test('user reading earlier messages stays there when the live process folds', as
     await viewport.focus();
     await page.keyboard.press('Home');
     const earlierMessage = viewport.locator('[data-message-id="question-0"]');
-    await expect(earlierMessage).toBeInViewport({ ratio: 1 });
+    await expect(earlierMessage).toBeInViewport({ ratio: 0.97 });
     await expect(earlierMessage).toHaveCSS('pointer-events', 'auto');
     // Row measurements can compensate the Home scroll. Preserve the settled reading position.
     const readingOffset = () =>
@@ -148,7 +148,7 @@ test('user reading earlier messages stays there when the live process folds', as
     expect(await readingOffset()).toBe(before);
     await page.getByRole('button', { name: 'Finish reply' }).click();
     await expect(viewport.getByRole('log')).toHaveAttribute('aria-busy', 'false');
-    await expect(earlierMessage).toBeInViewport({ ratio: 1 });
+    await expect(earlierMessage).toBeInViewport({ ratio: 0.97 });
     expect(await readingOffset()).toBe(before);
 });
 

@@ -235,8 +235,9 @@ describe('given older output with focus elsewhere in the search window', () => {
             viewport.scrollTop = typeof position === 'number' ? (top ?? 0) : (position?.top ?? 0);
         });
         viewport.scrollTo = scrollTo;
-        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-        viewport.scrollTop = 100;
+        scroller.vm.scrollToEnd('auto');
+        await vi.waitFor(() => expect(viewport.scrollTop).toBe(600));
+        scroller.vm.scrollBy(-500);
         scroller.vm.recalculate();
         await flushPromises();
         const editor = wrapper.get<HTMLElement>('.ProseMirror').element;
@@ -303,6 +304,7 @@ describe('given older output with focus elsewhere in the search window', () => {
                 }
                 target.focus();
                 pressLatest(target);
+                await flushPromises();
                 expect(viewport.scrollTop).toBe(600);
                 expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
                 expect(document.activeElement).toBe(target);

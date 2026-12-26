@@ -14,11 +14,19 @@
         <MarkdownRender
             :key="markdownRenderKey"
             mode="chat"
-            :custom-id="privacyMarkdown.hasAnnotations ? 'touchai-privacy' : 'touchai'"
-            :custom-markdown-it="customizeMarkstreamMarkdownParser"
-            :content="preparsedMarkdown ? undefined : markdownParseInput.content"
+            :custom-id="
+                privacyMarkdown.hasAnnotations
+                    ? 'touchai-privacy'
+                    : markdownStreamActive
+                      ? 'touchai-stream'
+                      : 'touchai'
+            "
+            :custom-markdown-it="
+                markdownStreamActive ? undefined : customizeMarkstreamMarkdownParser
+            "
+            :content="preparsedMarkdown ? undefined : markdownRenderContent"
             :nodes="preparsedMarkdown ? renderedNodes : undefined"
-            :final="props.final"
+            :final="markdownParseInput.final"
             :is-dark="false"
             :themes="codeBlockThemes"
             :code-block-light-theme="codeBlockLightTheme"
@@ -28,10 +36,9 @@
             :render-code-blocks-as-pre="renderCodeBlocksAsPre"
             :max-live-nodes="maxLiveNodes"
             :batch-rendering="false"
-            :typewriter="false"
             :smooth-streaming="false"
             :parse-coalesce-ms="props.parseCoalesceMs"
-            :fade="false"
+            :fade="markdownStreamActive"
             :code-block-props="codeBlockProps"
             :virtual-scroll="virtualScrollOptions"
         />
@@ -133,6 +140,20 @@
                 image: MarkdownRemoteImage,
                 link: WebSearchCitationLink,
                 code_block: MarkdownCodeBlock,
+                text: MarkdownPrivacyText,
+                inline_code: MarkdownPrivacyText,
+            });
+            // Keep ordinary streaming text on markstream's native TextNode and
+            // InlineCodeNode paths. Custom text components disable stable-node
+            // reuse for the whole document, which turns every appended chunk
+            // into a full component tree rebuild. The stream still uses the
+            // TouchAI components for links, images, HTML, and code blocks.
+            setCustomComponents?.('touchai-stream', {
+                html_inline: MarkdownSafeHtml,
+                html_block: MarkdownSafeHtml,
+                image: MarkdownRemoteImage,
+                link: WebSearchCitationLink,
+                code_block: MarkdownCodeBlock,
             });
             setCustomComponents?.('touchai-privacy', {
                 html_inline: MarkdownSafeHtml,
@@ -154,7 +175,7 @@
      */
     function customizeMarkstreamMarkdownParser(): MarkdownIt {
         ensureMarkdownConfigured();
-        return streamingMarkdownParser;
+        return finishedMarkdownParser;
     }
 
     function getTouchAiMarkdownParser(final = false): MarkdownIt {
@@ -164,12 +185,13 @@
 </script>
 
 <script setup lang="ts">
+    import { useStreamedText } from '@composables/useStreamedText';
     import MarkdownRender, {
         type CodeBlockOptions,
         type ParsedNode,
         parseMarkdownToStructure,
     } from 'markstream-vue';
-    import { computed, inject, onUnmounted, ref, useId, watch } from 'vue';
+    import { computed, inject, onUnmounted, provide, ref, useId, watch } from 'vue';
 
     import { useProductAnalyticsApi } from '@/app/api/analytics/product';
     import type { PrivacyReviewAnnotation } from '@/app/api/privacy';
@@ -180,6 +202,8 @@
     import codeSurfaceStyles from '@/styles/markdown-code-surface.css?inline';
     import { containsLongCodeBlock } from '@/utils/markdownCodeBlock';
     import { hasUnclosedMathDelimiterOutsideCode } from '@/utils/markdownMathDetection';
+
+    import { MARKDOWN_STREAM_ACTIVE_KEY } from './markdown/streamingContext';
     const { runResultAction } = useProductAnalyticsApi();
 
     /** 流式阶段代码块超过该长度时先用纯文本 pre 渲染。 */
@@ -190,6 +214,7 @@
         privacyAnnotations?: PrivacyReviewAnnotation[];
         variant?: 'default' | 'reasoning';
         final?: boolean;
+        streaming?: boolean;
         /** 非终态流式更新合并窗口（ms）；0 表示每次内容变化立即重新解析。 */
         parseCoalesceMs?: number;
     }
@@ -197,6 +222,7 @@
     const props = withDefaults(defineProps<Props>(), {
         variant: 'default',
         final: true,
+        streaming: false,
         parseCoalesceMs: 16,
         privacyAnnotations: () => [],
     });
@@ -209,6 +235,7 @@
     });
 
     configureMarkstreamLabels(getLocale());
+    ensureMarkdownConfigured();
     watch(locale, (nextLocale) => {
         configureMarkstreamLabels(nextLocale);
     });
@@ -292,17 +319,119 @@
     }
 
     const privacyPrefix = `\uE000${useId()}:`;
+    const streamedText = useStreamedText(
+        () => props.content,
+        () => props.streaming
+    );
+    const markdownStreamActive = computed(() => streamedText.active.value);
+    provide(MARKDOWN_STREAM_ACTIVE_KEY, markdownStreamActive);
+    const contentForDisplay = streamedText.text;
     const privacyMarkdown = computed(() =>
-        preparePrivacyMarkdown(props.content, props.privacyAnnotations, privacyPrefix)
+        preparePrivacyMarkdown(contentForDisplay.value, props.privacyAnnotations, privacyPrefix)
     );
     const markdownParseInput = computed(() => ({
         content: escapeShellVariablesOutsideCode(privacyMarkdown.value.content),
-        final: props.final,
+        final: props.final && !markdownStreamActive.value,
         locale: locale.value,
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
+    /**
+     * Markstream still has to tokenize an open paragraph on every snapshot.
+     * Plain assistant prose is the common case, so keep that safe subset as
+     * typed paragraph nodes and let the renderer update only the last text
+     * node. Markdown control characters leave this path immediately and keep
+     * the library parser as the source of truth for formatting.
+     */
+    const plainStreamingMarkdown = computed(
+        () =>
+            markdownStreamActive.value &&
+            !privacyMarkdown.value.hasAnnotations &&
+            !markdownParseInput.value.final &&
+            !/^(?: {0,3}\d+[.)](?:\s|$))/mu.test(markdownParseInput.value.content) &&
+            !/[\\`*_~#$[\]!|{}<>=+\-&^:]/u.test(markdownParseInput.value.content)
+    );
+
+    function buildPlainStreamingNodes(content: string): ParsedNode[] {
+        const paragraphs = content
+            .replace(/\r\n?/gu, '\n')
+            .split(/\n[ \t]*\n+/u)
+            .filter((paragraph) => paragraph.trim().length > 0);
+
+        return paragraphs.map((paragraph) => ({
+            type: 'paragraph' as const,
+            children: [
+                {
+                    type: 'text' as const,
+                    content: paragraph,
+                    raw: paragraph,
+                    center: false,
+                },
+            ],
+            raw: paragraph,
+        }));
+    }
+
     const preparsedMarkdown = computed(
-        () => privacyMarkdown.value.hasAnnotations || props.parseCoalesceMs <= 0
+        () =>
+            privacyMarkdown.value.hasAnnotations ||
+            plainStreamingMarkdown.value ||
+            props.parseCoalesceMs <= 0
+    );
+
+    // markstream's internal coalescer is disabled while smooth streaming is
+    // disabled. Keep the incremental renderer, but feed it one latest source
+    // snapshot per window so formatted answers do not re-tokenize every
+    // provider chunk.
+    const coalescedMarkdownContent = ref('');
+    let coalescedMarkdownContentTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasCoalescedMarkdownContent = false;
+
+    function cancelCoalescedMarkdownContent() {
+        if (coalescedMarkdownContentTimer !== null) {
+            clearTimeout(coalescedMarkdownContentTimer);
+            coalescedMarkdownContentTimer = null;
+        }
+    }
+
+    function publishCoalescedMarkdownContent(content: string, keepCoalescing = true) {
+        coalescedMarkdownContent.value = content;
+        hasCoalescedMarkdownContent = keepCoalescing;
+    }
+
+    const markdownRenderContent = computed(() => {
+        if (markdownStreamActive.value && !preparsedMarkdown.value && hasCoalescedMarkdownContent) {
+            return coalescedMarkdownContent.value;
+        }
+        return markdownParseInput.value.content;
+    });
+
+    watch(
+        [markdownParseInput, preparsedMarkdown, markdownStreamActive],
+        ([input, usePreparsedNodes, streamActive]) => {
+            const shouldCoalesceContent = streamActive && !usePreparsedNodes;
+            if (!shouldCoalesceContent) {
+                cancelCoalescedMarkdownContent();
+                publishCoalescedMarkdownContent(input.content, false);
+                return;
+            }
+
+            const coalesceMs = props.parseCoalesceMs;
+            if (!hasCoalescedMarkdownContent || coalesceMs <= 0 || props.final || input.final) {
+                cancelCoalescedMarkdownContent();
+                publishCoalescedMarkdownContent(input.content);
+                return;
+            }
+
+            if (coalescedMarkdownContentTimer !== null) return;
+
+            coalescedMarkdownContentTimer = setTimeout(() => {
+                coalescedMarkdownContentTimer = null;
+                const latestInput = markdownParseInput.value;
+                const latestShouldCoalesce = markdownStreamActive.value && !preparsedMarkdown.value;
+                publishCoalescedMarkdownContent(latestInput.content, latestShouldCoalesce);
+            }, coalesceMs);
+        },
+        { immediate: true, flush: 'sync' }
     );
 
     // 外层滚动 owner 由会话面板 provide；只有存在时才启用 markstream 的虚拟适配，
@@ -315,7 +444,7 @@
         scrollRootResolver
             ? {
                   enabled: true,
-                  sessionKey: `touchai:${props.variant}:${props.final ? 'final' : 'stream'}`,
+                  sessionKey: `touchai:${props.variant}:${markdownParseInput.value.final ? 'final' : 'stream'}`,
                   scrollRoot: scrollRootResolver,
                   settleMode: 'auto' as const,
               }
@@ -326,6 +455,10 @@
         const input = markdownParseInput.value;
         if (!input.content) {
             return [];
+        }
+
+        if (plainStreamingMarkdown.value) {
+            return buildPlainStreamingNodes(input.content);
         }
 
         return parseMarkdownToStructure(input.content, getTouchAiMarkdownParser(input.final), {
@@ -386,7 +519,10 @@
         { immediate: true, flush: 'post' }
     );
 
-    onUnmounted(cancelParseCoalesce);
+    onUnmounted(() => {
+        cancelParseCoalesce();
+        cancelCoalescedMarkdownContent();
+    });
 
     const maxLiveNodes = computed(() => {
         if (props.variant === 'reasoning') {
@@ -399,9 +535,9 @@
     // 初始化高亮/编辑器 renderer；消息结束后恢复正常渲染。
     const renderCodeBlocksAsPre = computed(
         () =>
-            !props.final &&
+            !markdownParseInput.value.final &&
             !privacyMarkdown.value.hasAnnotations &&
-            containsLongCodeBlock(props.content, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
+            containsLongCodeBlock(contentForDisplay.value, LONG_CODE_BLOCK_STREAMING_THRESHOLD)
     );
 
     const codeBlockProps = Object.freeze({
@@ -515,6 +651,20 @@
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function isTransparentStreamElement(element: HTMLElement): boolean {
+        return element.matches(
+            [
+                '.touchai-streamed-text',
+                '.touchai-stream-word',
+                '.touchai-stream-blur-unit',
+                '.text-node-stream-delta',
+                '.text-node-stream-final',
+                '.inline-code-stream-delta',
+                '.inline-code-stream-final',
+            ].join(', ')
+        );
     }
 
     function normalizeClipboardCellText(cell: HTMLTableCellElement): string {
@@ -867,6 +1017,9 @@
         if (isClipboardSkippedElement(node)) {
             return '';
         }
+        if (isTransparentStreamElement(node)) {
+            return escapeClipboardHtml(node.textContent ?? '');
+        }
         if (node instanceof HTMLTableElement) {
             return serializeTableForClipboard(node).html;
         }
@@ -1158,6 +1311,9 @@
         const tagName = node.tagName.toLowerCase();
         if (isClipboardSkippedElement(node)) {
             return '';
+        }
+        if (isTransparentStreamElement(node)) {
+            return node.textContent ?? '';
         }
         if (tagName === 'br') {
             return '\n';

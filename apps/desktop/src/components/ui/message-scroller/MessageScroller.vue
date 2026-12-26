@@ -30,7 +30,7 @@
     const PREVIEW_DESCRIPTION_LENGTH = 88;
     const END_TOLERANCE = 5;
     const PROGRAMMATIC_SCROLL_SETTLE_MS = 320;
-    const POINTER_SCROLL_INTENT_MS = 250;
+    const USER_SCROLL_INTENT_MS = 250;
     const RAIL_ITEM_SIZE = 14;
     const RAIL_VERTICAL_PADDING = 8;
     const RAIL_WAVE_SCALES = [1.5, 1.28, 1.12, 1.02] as const;
@@ -40,6 +40,7 @@
         items?: MessageScrollerItem[];
         followOutput?: boolean;
         followThreshold?: number;
+        preserveScrollPosition?: boolean;
         smooth?: boolean;
         label: string;
         navigationLabel: string;
@@ -59,6 +60,7 @@
         items: () => [],
         followOutput: true,
         followThreshold: 56,
+        preserveScrollPosition: false,
         smooth: true,
         busy: false,
         navigation: undefined,
@@ -76,6 +78,7 @@
         itemSelect: [item: MessageScrollerItem];
         stateChange: [state: MessageScrollerState];
         contentResize: [height: number];
+        viewportResize: [clientHeight: number];
     }>();
 
     const viewport = ref<HTMLElement | null>(null);
@@ -214,9 +217,14 @@
     let lastContentHeight = -1;
     let measuredState: MessageScrollerState | null = null;
     let lastObservedScrollTop: number | null = null;
+    let userScrollRevision = 0;
     let touchStartScrollTop = 0;
     let touchOwnsNestedScroll = false;
-    let pointerScrollIntentUntil = 0;
+    let scrollIntentUntil = 0;
+    let wheelScrollTarget: number | null = null;
+    let wheelScrollPending = false;
+    let wheelScrollStartTop: number | null = null;
+    let wheelScrollRequestedMove = false;
 
     type FrameCallback = (timestamp: number) => void;
 
@@ -245,6 +253,7 @@
                 scrollTop: 0,
                 scrollHeight: 0,
                 clientHeight: 0,
+                userScrollRevision,
             };
         }
 
@@ -267,6 +276,7 @@
             scrollTop,
             scrollHeight,
             clientHeight,
+            userScrollRevision,
         };
 
         overflowing.value = nextState.overflowing;
@@ -275,6 +285,12 @@
 
     function setFollowing(next: boolean): void {
         const shouldFollow = props.followOutput && next;
+        if (shouldFollow) {
+            wheelScrollTarget = null;
+            wheelScrollPending = false;
+            wheelScrollStartTop = null;
+            wheelScrollRequestedMove = false;
+        }
         if (!shouldFollow) measureUpdatesFollowing = false;
         if (following.value === shouldFollow) return;
         following.value = shouldFollow;
@@ -289,6 +305,7 @@
             state.scrollTop,
             state.scrollHeight,
             state.clientHeight,
+            state.userScrollRevision,
         ].join(':');
         if (key === lastEmittedState) return;
         lastEmittedState = key;
@@ -414,10 +431,19 @@
         return reducedMotion.value || !props.smooth ? 'auto' : 'smooth';
     }
 
+    function clearWheelScrollAnchor(): void {
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
+        wheelScrollStartTop = null;
+        wheelScrollRequestedMove = false;
+        scrollIntentUntil = 0;
+    }
+
     function scrollViewportTo(top: number, behavior: MessageScrollerScrollBehavior): void {
         const element = viewport.value;
         if (!element) return;
 
+        clearWheelScrollAnchor();
         const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
         const boundedTop = Math.min(Math.max(0, top), maxTop);
         const effectiveBehavior = reducedMotion.value ? 'auto' : behavior;
@@ -468,7 +494,11 @@
     }
 
     function scrollToItem(id: string, options: MessageScrollerScrollOptions = {}): boolean {
-        if (props.itemScrollTarget?.(id, options)) return true;
+        if (props.itemScrollTarget?.(id, options)) {
+            clearWheelScrollAnchor();
+            lastObservedScrollTop = viewport.value?.scrollTop ?? lastObservedScrollTop;
+            return true;
+        }
         const element = viewport.value;
         const target = findItemElement(id);
         if (!element || !target) return false;
@@ -494,9 +524,16 @@
     function scrollBy(deltaY: number): void {
         const element = viewport.value;
         if (!element || deltaY === 0) return;
+        clearWheelScrollAnchor();
         interruptProgrammaticScroll();
-        if (deltaY < 0) setFollowing(false);
+        const previousScrollTop = element.scrollTop;
         element.scrollTop += deltaY;
+        const moved = element.scrollTop !== previousScrollTop;
+        if (moved) {
+            userScrollRevision += 1;
+            if (element.scrollTop < previousScrollTop) setFollowing(false);
+        }
+        lastObservedScrollTop = element.scrollTop;
         scheduleMeasure(deltaY > 0);
     }
 
@@ -531,12 +568,47 @@
         const previousScrollTop = lastObservedScrollTop ?? element.scrollTop;
         const positionChanged = previousScrollTop !== element.scrollTop;
         const scrolledDown = element.scrollTop > previousScrollTop;
-        lastObservedScrollTop = element.scrollTop;
+        const hasScrollIntent = Date.now() <= scrollIntentUntil;
+        const preserveWheelDestination = Boolean(
+            props.preserveScrollPosition &&
+            !following.value &&
+            !programmaticScroll &&
+            positionChanged &&
+            (!wheelScrollPending || layoutChanged) &&
+            wheelScrollTarget !== null &&
+            !readState().atEnd
+        );
+        const preserveReadingPosition = Boolean(
+            props.preserveScrollPosition &&
+            !following.value &&
+            !programmaticScroll &&
+            positionChanged &&
+            !hasScrollIntent &&
+            !readState().atEnd &&
+            lastObservedScrollTop !== null
+        );
+        if (
+            positionChanged &&
+            hasScrollIntent &&
+            !programmaticScroll &&
+            (wheelScrollTarget === null || wheelScrollRequestedMove)
+        ) {
+            userScrollRevision += 1;
+        }
+
+        if (preserveWheelDestination && wheelScrollTarget !== null) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(Math.max(0, wheelScrollTarget), maxScrollTop);
+        } else if (preserveReadingPosition && lastObservedScrollTop !== null) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(lastObservedScrollTop, maxScrollTop);
+        }
+
         if (!programmaticScroll) {
             if (following.value) {
                 // Virtualizers move the position to keep their anchor and collapsing
                 // details resize the transcript. Neither is a user pause.
-                if (positionChanged && !scrolledDown && hasPointerScrollIntent()) {
+                if (positionChanged && !scrolledDown && hasScrollIntent) {
                     setFollowing(false);
                 }
             } else if (scrolledDown) {
@@ -545,23 +617,44 @@
                 readState(true);
                 // A drag that just reached the end must not make the next
                 // virtualizer compensation look like another upward gesture.
-                if (following.value) pointerScrollIntentUntil = 0;
+                if (following.value) scrollIntentUntil = 0;
             }
         }
-        const compensating = !programmaticScroll && positionChanged && !hasPointerScrollIntent();
+        const compensating = !programmaticScroll && positionChanged && !hasScrollIntent;
         const keepFollowing = following.value && (layoutChanged || compensating);
         if (keepFollowing && !programmaticScroll) scrollToEndIfNeeded('auto');
         lastObservedScrollTop = element.scrollTop;
+        if (preserveWheelDestination) {
+            // Retain the reading anchor for the whole stream; virtualizer
+            // compensation can arrive after each resize notification.
+            wheelScrollPending = false;
+            wheelScrollRequestedMove = false;
+            scrollIntentUntil = 0;
+        } else if (wheelScrollTarget !== null && wheelScrollPending && positionChanged) {
+            // The first native scroll event records the browser's actual
+            // destination before any later virtualizer adjustment.
+            if (!layoutChanged) wheelScrollTarget = element.scrollTop;
+            wheelScrollPending = false;
+            wheelScrollRequestedMove = false;
+        } else if (positionChanged && hasScrollIntent && wheelScrollTarget === null) {
+            scrollIntentUntil = 0;
+        } else if (!hasScrollIntent) {
+            scrollIntentUntil = 0;
+        }
         scheduleMeasure(false, keepFollowing);
     }
 
-    function hasPointerScrollIntent(): boolean {
-        return Date.now() <= pointerScrollIntentUntil;
+    function markScrollIntent(): void {
+        wheelScrollTarget = null;
+        wheelScrollPending = false;
+        wheelScrollStartTop = null;
+        wheelScrollRequestedMove = false;
+        scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
     }
 
     function handleViewportPointerIntent(event: PointerEvent): void {
         if (event.buttons === 0) return;
-        pointerScrollIntentUntil = Date.now() + POINTER_SCROLL_INTENT_MS;
+        markScrollIntent();
         interruptProgrammaticScroll();
     }
 
@@ -590,9 +683,51 @@
     function handleWheel(event: WheelEvent): void {
         const direction = event.deltaY < 0 ? -1 : event.deltaY > 0 ? 1 : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
+        const element = viewport.value;
+        // Chromium can apply the compositor scroll before a passive wheel handler runs.
+        // At the live edge, the current top is then already the destination, so adding
+        // deltaY appears to request no movement. Still record the user's return intent;
+        // otherwise ConversationPanel keeps output paused even if scroll handling sees
+        // the viewport at the end.
+        if (direction > 0 && readState().atEnd) {
+            userScrollRevision += 1;
+            setFollowing(true);
+            scrollIntentUntil = 0;
+            scheduleMeasure();
+            return;
+        }
+        if (direction !== 0) {
+            const withinWheelSequence =
+                wheelScrollTarget !== null && Date.now() <= scrollIntentUntil;
+            const initialTop = withinWheelSequence
+                ? (wheelScrollStartTop ?? element?.scrollTop ?? 0)
+                : (element?.scrollTop ?? 0);
+            const base = withinWheelSequence
+                ? (wheelScrollTarget ?? element?.scrollTop ?? 0)
+                : (element?.scrollTop ?? 0);
+            const delta =
+                event.deltaMode === WheelEvent.DOM_DELTA_LINE
+                    ? event.deltaY * 16
+                    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                      ? event.deltaY * (element?.clientHeight ?? 0)
+                      : event.deltaY;
+            const destination = base + delta;
+            const maxScrollTop = element
+                ? Math.max(0, element.scrollHeight - element.clientHeight)
+                : 0;
+            wheelScrollTarget = Math.min(Math.max(0, destination), maxScrollTop);
+            wheelScrollStartTop = initialTop;
+            wheelScrollRequestedMove = wheelScrollTarget !== initialTop;
+            wheelScrollPending = true;
+            scrollIntentUntil = Date.now() + USER_SCROLL_INTENT_MS;
+        }
         interruptProgrammaticScroll();
-        if (event.deltaY < 0) setFollowing(false);
-        else if (event.deltaY > 0 && readState().atEnd) setFollowing(true);
+        if (wheelScrollRequestedMove && wheelScrollTarget !== null) {
+            const maxScrollTop = element
+                ? Math.max(0, element.scrollHeight - element.clientHeight)
+                : 0;
+            setFollowing(maxScrollTop - wheelScrollTarget <= END_TOLERANCE);
+        }
     }
 
     function handleTouchStart(event: TouchEvent): void {
@@ -604,8 +739,10 @@
 
     function handleTouchMove(): void {
         const element = viewport.value;
-        if (!touchOwnsNestedScroll && element && element.scrollTop < touchStartScrollTop) {
-            setFollowing(false);
+        if (!touchOwnsNestedScroll && element && element.scrollTop !== touchStartScrollTop) {
+            userScrollRevision += 1;
+            markScrollIntent();
+            if (element.scrollTop < touchStartScrollTop) setFollowing(false);
         }
     }
 
@@ -622,21 +759,48 @@
                   : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
         if (scrollKeys.includes(event.key)) {
+            markScrollIntent();
             interruptProgrammaticScroll();
         }
-        if (
-            event.key === 'ArrowUp' ||
-            event.key === 'PageUp' ||
-            event.key === 'Home' ||
-            (event.key === ' ' && event.shiftKey)
-        ) {
-            setFollowing(false);
-        } else if (['ArrowDown', 'PageDown', 'End', ' '].includes(event.key) && readState().atEnd) {
+        if (event.key === 'Home') {
+            event.preventDefault();
+            const movedAwayFromLiveEdge = readState().scrollTop > 1;
+            if (movedAwayFromLiveEdge) {
+                userScrollRevision += 1;
+                setFollowing(false);
+            }
+            // The first navigation item can start below the viewport's origin.
+            scrollViewportTo(0, 'auto');
+            return;
+        }
+        if (event.key === 'End') {
+            event.preventDefault();
+            if (!readState().atEnd) userScrollRevision += 1;
+            scrollToEnd('auto');
+            return;
+        }
+        if (['ArrowDown', 'PageDown', ' '].includes(event.key) && readState().atEnd) {
             setFollowing(true);
         }
     }
 
     function handleResize(): void {
+        const element = viewport.value;
+        if (
+            element &&
+            props.preserveScrollPosition &&
+            !following.value &&
+            !programmaticScroll &&
+            wheelScrollTarget !== null
+        ) {
+            const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+            element.scrollTop = Math.min(Math.max(0, wheelScrollTarget), maxScrollTop);
+            lastObservedScrollTop = element.scrollTop;
+            wheelScrollPending = false;
+        }
+        if (element && measuredState && measuredState.clientHeight !== element.clientHeight) {
+            emit('viewportResize', element.clientHeight);
+        }
         // A streaming line wrap grows the content between layout and paint.
         // Pin synchronously so following output never shows the old scroll
         // position for one frame before the deferred measurement catches up.

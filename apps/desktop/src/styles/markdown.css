@@ -284,6 +284,8 @@
 }
 
 .touchai-markdown .markstream-vue {
+    --stream-update-fade-duration: var(--stream-blur-duration);
+    --stream-update-fade-ease: var(--ease-stream-reveal);
     --link-color: var(--color-link);
     --blockquote-border: var(--color-border);
     --hr-border: var(--color-border);
@@ -576,4 +578,60 @@
 
 .touchai-markdown .checkbox-node:focus-visible {
     background-color: var(--color-focus-surface);
+}
+
+.touchai-stream-blur-unit {
+    animation: t-stream-blur-in var(--stream-blur-duration) var(--ease-stream-reveal)
+        var(--stream-unit-delay, 0ms) both;
+}
+
+.touchai-stream-word {
+    white-space: nowrap;
+}
+
+.touchai-markdown .markdown-code-streaming-pre {
+    max-width: 100%;
+    overflow: auto;
+    padding: 0;
+    background: transparent;
+    font-family: var(--stream-code-font-family, var(--font-mono));
+    font-size: var(--touchai-markdown-secondary-size);
+    line-height: var(--touchai-code-line-height);
+    white-space: pre;
+}
+
+.touchai-markdown .markdown-code-streaming-pre code {
+    display: block;
+    min-width: 100%;
+    font: inherit;
+    white-space: inherit;
+}
+
+.touchai-markdown .markdown-code-streaming-line {
+    display: inline-grid;
+    grid-template-columns: var(--code-block-leading-width) max-content;
+    line-height: inherit;
+    vertical-align: top;
+}
+
+.touchai-markdown .markdown-code-streaming-line-number {
+    padding-inline-end: var(--code-block-column-gap);
+    color: var(--color-text-tertiary);
+    text-align: center;
+    user-select: none;
+}
+
+.touchai-markdown .markdown-code-streaming-line-content {
+    white-space: pre;
+}
+
+:root[data-reduced-motion] .touchai-stream-blur-unit {
+    animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal) both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .touchai-stream-blur-unit {
+        animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal)
+            both !important;
+    }
 }

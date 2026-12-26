@@ -116,4 +116,4 @@ export const ImageDraft: Story = {
         ],
     },
 };
-export const Code: Story = { args: { mode: 'code' } };
+export const Code: Story = { args: { mode: 'code', streamingCode: false } };

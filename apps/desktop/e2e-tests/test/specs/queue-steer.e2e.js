@@ -399,6 +399,13 @@ describe('user sends queued and priority messages during a running answer', () =
         });
 
         await startRunningTurn(server);
+        await browser.waitUntil(
+            async () =>
+                (await $('[data-message-role="assistant"]').getText()).includes(
+                    'Holding the answer while the queue is reordered.'
+                ),
+            { timeoutMsg: 'The held answer was not visible before queued messages were dragged.' }
+        );
         await submitWhileRunning(queuedFirst, 'enter', 'queue', 1);
         await submitWhileRunning(queuedSecond, 'enter', 'queue', 2);
 

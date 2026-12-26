@@ -7,6 +7,7 @@ import { estimateTokensFromChars } from '@/utils/promptBreakdown';
 import { type DatabaseExecutor, db } from '../index';
 import {
     messageParts,
+    messages,
     models,
     providers,
     sessions,
@@ -95,6 +96,9 @@ const DAY_MS = 86_400_000;
 
 /** Target point count; this density reads well on the curve. */
 export const USAGE_TARGET_BUCKETS = 48;
+
+/** `flowMs` spans the middle 80% of streamed output arrivals. */
+const FLOW_WINDOW_OUTPUT_FRACTION = 0.8;
 
 /** Allowed bucket widths in ms. */
 const BUCKET_STEPS = [
@@ -364,6 +368,45 @@ export const getUsageSummary = async (
     const meanFirstTextMs =
         firstTextCount > 0 ? Math.round((row?.sumFirstText ?? 0) / firstTextCount) : null;
 
+    /*
+     * A turn duration includes first-token latency, reasoning, and tool calls.
+     * Each persisted llm_call already records the provider's 10%-to-90% output
+     * window, so prefer that measured stream window for decode speed. Older rows
+     * may not have a linked call part; the duration fallback keeps those rows
+     * visible instead of manufacturing a value from missing data.
+     */
+    const flow =
+        outputTokens > 0
+            ? await database
+                  .select({
+                      outputTokens: sql<number>`coalesce(sum(case
+                          when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
+                          then json_extract(${messageParts.data}, '$.usage.outputTokens')
+                          else 0 end), 0)`,
+                      flowMs: sql<number>`coalesce(sum(case
+                          when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
+                          then json_extract(${messageParts.data}, '$.timing.flowMs')
+                          else 0 end), 0)`,
+                  })
+                  .from(sessionTurns)
+                  .innerJoin(messages, eq(messages.id, sessionTurns.response_message_id))
+                  .innerJoin(
+                      messageParts,
+                      and(
+                          eq(messageParts.message_id, messages.id),
+                          eq(messageParts.type, 'llm_call')
+                      )
+                  )
+                  .where(buildTurnWhere(filter))
+                  .get()
+            : undefined;
+    const flowOutputTokens = flow?.outputTokens ?? 0;
+    const flowMs = flow?.flowMs ?? 0;
+    const measuredDecodeSpeed =
+        flowOutputTokens > 0 && flowMs > 0
+            ? (flowOutputTokens * FLOW_WINDOW_OUTPUT_FRACTION * 1000) / flowMs
+            : null;
+
     return {
         requestCount,
         sessionCount: row?.sessionCount ?? 0,
@@ -386,12 +429,12 @@ export const getUsageSummary = async (
         meanTtftMs,
         meanFirstTextMs,
         meanDurationMs,
-        // Rough decode speed: output tokens / total duration. An exact value needs
-        // flowMs, which turns do not carry; the UI marks it with ≈.
+        // Prefer the provider flow window; fall back for pre-flow records.
         decodeSpeed:
-            meanDurationMs !== null && outputTokens > 0
+            measuredDecodeSpeed ??
+            (meanDurationMs !== null && outputTokens > 0
                 ? outputTokens / requestCount / (meanDurationMs / 1000)
-                : null,
+                : null),
     };
 };
 

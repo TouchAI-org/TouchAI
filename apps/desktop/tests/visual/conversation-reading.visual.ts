@@ -2,6 +2,90 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
+test('user given a live Markdown answer, when new text arrives, then sees it fade into the complete answer', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 464, height: 768 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--live-text&viewMode=story'
+    );
+
+    const answer = page.locator('.touchai-markdown').first();
+    await expect(answer).toHaveText('The answer is', { timeout: 30_000 });
+    await page.addStyleTag({
+        content: '.text-node-stream-delta { animation-play-state: paused !important; }',
+    });
+
+    await page.getByTestId('append-live-answer').click();
+    await expect(answer).toHaveText('The answer is ready', { timeout: 30_000 });
+
+    const state = await answer
+        .locator('.text-node-stream-delta')
+        .last()
+        .evaluate((element) => {
+            const animation = element
+                .getAnimations()
+                .find(
+                    (candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0
+                );
+            if (!animation) return null;
+
+            const duration = Number(animation.effect?.getComputedTiming().duration ?? 0);
+            animation.pause();
+            animation.currentTime = 0;
+            const startOpacity = Number.parseFloat(getComputedStyle(element).opacity);
+            animation.currentTime = duration / 2;
+            const middleOpacity = Number.parseFloat(getComputedStyle(element).opacity);
+            return { duration, startOpacity, middleOpacity };
+        });
+
+    expect(state).not.toBeNull();
+    expect(state!.duration).toBe(150);
+    expect(state!.startOpacity).toBe(0);
+    expect(state!.middleOpacity).toBeGreaterThan(0);
+    expect(state!.middleOpacity).toBeLessThan(1);
+
+    await page.getByTestId('finish-live-answer').click();
+    await expect(answer).toHaveText('The answer is ready', { timeout: 30_000 });
+});
+
+test('user sees streamed code settle without a layout jump', async ({ page }) => {
+    await page.setViewportSize({ width: 464, height: 768 });
+    await page.goto(
+        '/iframe.html?id=views-searchview-conversation-layout--waiting&viewMode=story&args=streamingCode:true'
+    );
+
+    const streamingCode = page.locator('.markdown-code-streaming-pre').first();
+    await expect(streamingCode).toBeVisible({ timeout: 30_000 });
+    await expect(streamingCode).toContainText('console.log(42)');
+    await page.getByTestId('append-streaming-code').click();
+    await expect(streamingCode).toContainText('streamed');
+    await page.evaluate(() => document.fonts.ready);
+    const codeBlock = page.locator('.markdown-code-block').first();
+    const before = await codeBlock.evaluate((element) => {
+        return {
+            height: element.getBoundingClientRect().height,
+        };
+    });
+
+    await page.getByTestId('finish-streaming-code').click();
+    await expect(page.locator('.markdown-code-streaming-pre')).toHaveCount(0);
+    const settledCode = codeBlock.locator('.code-block-container');
+    await expect(settledCode).toBeVisible();
+    await expect(settledCode).toContainText('console.log(42)');
+    await expect
+        .poll(() =>
+            settledCode.evaluate((element) => element.getAnimations({ subtree: true }).length)
+        )
+        .toBe(0);
+    const after = await codeBlock.evaluate((element) => {
+        return { height: element.getBoundingClientRect().height };
+    });
+
+    expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
+});
+
 test('user changes conversation size and existing questions and replies reflow without resizing the editor', async ({
     page,
 }) => {

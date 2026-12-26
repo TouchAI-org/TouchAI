@@ -8,7 +8,7 @@
  */
 import CodeSurface from '@components/ui/code-surface/CodeSurface.vue';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const mountCode = (props: Record<string, unknown> = {}) =>
     mount(CodeSurface, {
@@ -49,5 +49,38 @@ describe('user sees a code surface', () => {
             const classes = mountCode({ scrollable }).classes();
             expect(classes.filter((name) => name.includes('scrollbar'))).toEqual([]);
         }
+    });
+
+    it('user given a live code stream when it ends then sees the complete output', async () => {
+        vi.useFakeTimers();
+        const completeText = 'line one\nline two';
+        const wrapper = mountCode({ text: '', streaming: true });
+
+        try {
+            await wrapper.setProps({ text: completeText });
+            expect(wrapper.text()).toBe('');
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(wrapper.text()).toBe(completeText);
+
+            await wrapper.setProps({ streaming: false });
+            await vi.advanceTimersByTimeAsync(300);
+            expect(wrapper.text()).toBe(completeText);
+
+            await vi.advanceTimersByTimeAsync(420);
+            expect(wrapper.text()).toBe(completeText);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
+    it('user opening live output sees text received before the output panel mounted', () => {
+        const alreadyReceived = 'first command result';
+        const wrapper = mountCode({ text: alreadyReceived, streaming: true });
+
+        expect(wrapper.text()).toBe(alreadyReceived);
+
+        wrapper.unmount();
     });
 });

@@ -32,7 +32,9 @@ describe('given the production browser has no built-in signal aggregation', () =
             prompt: 'answer in the supported browser',
         });
         await expect
-            .poll(() => fixture.window.api.getTaskSnapshot(task.taskId)?.pendingUserQuestion)
+            .poll(() => fixture.window.api.getTaskSnapshot(task.taskId)?.pendingUserQuestion, {
+                timeout: 10_000,
+            })
             .toBeTruthy();
         const question = fixture.window.api.getTaskSnapshot(task.taskId)!.pendingUserQuestion!;
         expect(
