@@ -788,7 +788,7 @@ describe('user right-clicks one whole reply without selecting text (DOM stand-in
         await armedSite(world, 'linuxdo', 'https://linux.do/t/topic/1234', tree.root);
 
         world.revoke('nodeseek');
-        await world.tick();
+        await world.tick(40);
 
         const doc = world.current;
         assert.equal(

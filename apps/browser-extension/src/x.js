@@ -219,7 +219,16 @@ export function readXPage(intent, token) {
     }
 
     function cardHolding(node) {
-        return element(node)?.closest('[data-testid="tweet"]') ?? null;
+        return element(node)?.closest('[data-testid="tweet"], article, li') ?? null;
+    }
+
+    function bodyTextFromCard(card) {
+        const body =
+            card?.querySelector('[data-testid="tweetText"]') ??
+            card?.querySelector('[lang][dir="auto"]') ??
+            card?.querySelector('[dir="auto"]') ??
+            card?.querySelector('[lang]');
+        return body?.innerText ?? '';
     }
 
     const pathMatch = location.pathname.match(/^\/([^/]+)\/status\/(\d+)/u);
@@ -243,16 +252,13 @@ export function readXPage(intent, token) {
         !anchor?.closest(fields) &&
         !focus?.closest(fields);
     const wantedStatusId = pathMatch?.[2] ?? null;
-    const cards = [...document.querySelectorAll('[data-testid="tweet"]')];
+    const cards = [...document.querySelectorAll('[data-testid="tweet"], article, li')];
     // A card other than the addressed one, including the first post of a feed, is never the text.
     const pathCard = wantedStatusId
         ? (cards.find((card) => statusIdFromCard(card) === wantedStatusId) ?? null)
         : null;
     // A whole-reply read touches the card the user pointed at, so no other text is opened.
-    const body =
-        intent === 'reply' || !pathCard
-            ? ''
-            : (pathCard.querySelector('[data-testid="tweetText"]')?.innerText ?? '');
+    const body = intent === 'reply' || !pathCard ? '' : bodyTextFromCard(pathCard);
     const author = intent === 'reply' ? null : authorFromCard(pathCard);
     const articleRoot = document.querySelector('[data-testid="twitterArticleReadView"]');
     const articleBody = intent === 'reply' ? '' : (articleRoot?.innerText ?? '');
@@ -275,7 +281,7 @@ export function readXPage(intent, token) {
         ? {
               id: String(held.identity.id ?? ''),
               handle: String(held.identity.handle ?? '') || null,
-              body: replyRoot.querySelector('[data-testid="tweetText"]')?.innerText ?? '',
+              body: bodyTextFromCard(replyRoot),
               author:
                   replyRoot
                       .querySelector('[data-testid="User-Name"]')

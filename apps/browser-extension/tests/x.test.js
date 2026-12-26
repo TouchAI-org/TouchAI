@@ -119,14 +119,25 @@ describe('user saves an X post, article or selected passage', () => {
     });
 });
 
-function statusCard({ statusId, handle = 'zhiyu', body, author }) {
+function statusCard({ statusId, handle = 'zhiyu', body, author, modernMarkup = false }) {
     const visible = {
         'a[href*="/status/"]': { href: `https://x.com/${handle}/status/${statusId}` },
-        ...(body === null ? {} : { '[data-testid="tweetText"]': { innerText: body } }),
+        ...(body === null
+            ? {}
+            : {
+                  ...(modernMarkup
+                      ? { '[lang][dir="auto"]': { innerText: body } }
+                      : { '[data-testid="tweetText"]': { innerText: body } }),
+              }),
     };
     const card = {
         querySelector: (selector) => visible[selector] ?? null,
-        closest: (selector) => (selector === '[data-testid="tweet"]' ? card : null),
+        closest: (selector) =>
+            selector === '[data-testid="tweet"]' ||
+            selector === '[data-testid="tweet"], article, li' ||
+            selector === 'article'
+                ? card
+                : null,
     };
     const byline = { innerText: author };
     // A card byline resolves to its own card, which is how a real page nests them.
@@ -158,6 +169,7 @@ function pageDom({
                   }
         );
     const visible = {
+        '[data-testid="tweet"], article, li': cards[0] ?? null,
         '[data-testid="tweet"]': cards[0] ?? null,
         '[data-testid="twitterArticleReadView"]': root,
         '[data-testid="User-Name"]': bodyAuthor,
@@ -167,7 +179,11 @@ function pageDom({
         title: 'X',
         body: { querySelector: (selector) => visible[selector] ?? null },
         querySelector: (selector) => visible[selector] ?? null,
-        querySelectorAll: (selector) => (selector === '[data-testid="tweet"]' ? cards : []),
+        querySelectorAll: (selector) =>
+            selector === '[data-testid="tweet"], article, li' ||
+            selector === '[data-testid="tweet"]'
+                ? cards
+                : [],
     };
 }
 
@@ -223,6 +239,23 @@ describe('user saves an X page the injected reader read (DOM stand-in)', () => {
         );
     });
 
+    it('user saves visible post text when an article omits the legacy tweet markers', () => {
+        const snapshot = injectReader({
+            url: statusUrl,
+            cards: [
+                statusCard({
+                    statusId: '42',
+                    body: '这条 X 帖子的正文由语言标记承载。',
+                    author: '纸屿 @zhiyu',
+                    modernMarkup: true,
+                }),
+            ],
+        });
+
+        assert.equal(snapshot.body, '这条 X 帖子的正文由语言标记承载。');
+        assert.equal(captureX(snapshot, '', { intent: 'parent' }).object_key, 'status:42');
+    });
+
     it('user gets the post in the address bar when other posts show above it', () => {
         const snapshot = injectReader({
             url: 'https://x.com/zhiyu/status/77',
@@ -248,10 +281,7 @@ describe('user saves an X page the injected reader read (DOM stand-in)', () => {
         assert.equal(snapshot.kind, 'article');
         assert.equal(snapshot.body, '第一段。\n第二段继续。');
         assert.equal(snapshot.author, '纸屿 @zhiyu');
-        assert.equal(
-            captureX(snapshot, '', { intent: 'parent' }).body,
-            '第一段。\n第二段继续。'
-        );
+        assert.equal(captureX(snapshot, '', { intent: 'parent' }).body, '第一段。\n第二段继续。');
     });
 
     it('user gets no article author from a byline outside the read view', () => {
@@ -310,9 +340,6 @@ describe('user saves an X page the injected reader read (DOM stand-in)', () => {
         });
 
         assert.equal(snapshot.body, '');
-        assert.throws(
-            () => captureX(snapshot, '', { intent: 'parent' }),
-            /missing-body/u
-        );
+        assert.throws(() => captureX(snapshot, '', { intent: 'parent' }), /missing-body/u);
     });
 });
