@@ -6,6 +6,7 @@ import { createWorld, node } from './reply-harness.js';
 
 const MESSAGE = 'touchai-site-bookmark-confirmed';
 const URL = 'https://x.com/hiqiancheng/status/42';
+const YOUTUBE_URL = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 
 function xStatusPage({ saved = true } = {}) {
     return node({
@@ -80,15 +81,55 @@ async function setup({ enabled = true, saved = true } = {}) {
     return { world, doc };
 }
 
+async function setupYouTube() {
+    const world = createWorld();
+    world.grant('youtube');
+    world.store(CONFIG_KEY, { enabled: true, excludedSites: [] });
+    const root = node({
+        tag: 'main',
+        children: [
+            node({
+                tag: 'ytd-watch-metadata',
+                children: [node({ tag: 'h1', text: 'Me at the zoo' })],
+            }),
+            node({
+                tag: 'button',
+                attrs: {
+                    role: 'menuitemcheckbox',
+                    'aria-label': 'Watch later, Private, Selected',
+                    'aria-checked': 'true',
+                },
+                text: 'Watch later',
+            }),
+        ],
+    });
+    const { doc } = world.openTab({
+        url: YOUTUBE_URL,
+        root,
+        title: 'Me at the zoo - YouTube',
+    });
+    world.answer((request) =>
+        request.method === 'status'
+            ? { v: 1, id: request.id, ok: true }
+            : { v: 1, id: request.id, ok: true, itemId: 'saved-item', alreadySaved: false }
+    );
+    await world.boot();
+    await world.quiesce();
+    return { world, doc };
+}
+
 describe('given a user bookmarks an X status on its own page', () => {
-    it('user gets no saved status while X native favorite verification is pending', async () => {
+    it('user gets one saved status after X confirms the native bookmark', async () => {
         const { world, doc } = await setup();
         world.deliver(bookmarkMessage(), sender(doc));
         world.deliver(bookmarkMessage(), sender(doc));
         await world.quiesce();
 
-        assert.deepEqual(world.sends, []);
-        assert.deepEqual(world.titles, []);
+        const captures = world.sends.filter((request) => request.method === 'capture');
+        assert.equal(captures.length, 1);
+        assert.equal(captures[0].payload.site_instance, 'x.com');
+        assert.equal(captures[0].payload.object_key, 'status:42');
+        assert.equal(captures[0].payload.target_key, 'post/whole');
     });
 
     it('user gets no saved status when automatic collection is disabled', async () => {
@@ -113,5 +154,28 @@ describe('given a user bookmarks an X status on its own page', () => {
         await world.quiesce();
 
         assert.deepEqual(world.sends, []);
+    });
+});
+
+describe('given a user saves a YouTube video to Watch Later', () => {
+    it('user gets no automatic capture until YouTube has a verified signed-in flow', async () => {
+        const { world, doc } = await setupYouTube();
+        world.deliver(
+            {
+                type: MESSAGE,
+                site: 'youtube.com',
+                objectId: 'jNQXAC9IVRw',
+                url: YOUTUBE_URL,
+                candidateId: 'youtube-candidate-1',
+            },
+            sender(doc)
+        );
+        await world.quiesce();
+
+        assert.deepEqual(
+            world.sends.filter((request) => request.method === 'capture'),
+            []
+        );
+        assert.deepEqual(world.titles, []);
     });
 });

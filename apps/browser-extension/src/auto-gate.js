@@ -3,7 +3,7 @@
 import { KNOWLEDGE_SITES } from './config.js';
 
 // A site stays closed until its authenticated, user-triggered flow is validated end to end.
-export const VERIFIED_AUTO_SITES = Object.freeze(['linux.do']);
+export const VERIFIED_AUTO_SITES = Object.freeze(['linux.do', 'x.com']);
 
 /** Why automatic linkage would refuse a site; the settings page reads it and nothing sends. */
 export function autoCaptureBlock({

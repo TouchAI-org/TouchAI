@@ -16,15 +16,17 @@ import {
     REPLY_MENU_ID,
     REPLY_MENU_PATTERNS,
     REPLY_MENU_TITLE,
-    REPLY_REGISTRATION_SHAPE,
     REPLY_RESET_MESSAGE,
-    REPLY_SITES,
     REPLY_TARGET_MESSAGE,
-    X_BOOKMARK_SCRIPT,
-    replyRegistrationId,
+    PAGE_SCRIPT_SITES,
+    SITE_BOOKMARK_MESSAGE,
+    SITE_BOOKMARK_RESET_MESSAGE,
+    YOUTUBE_BOOKMARK_SITE,
     replySiteByKey,
     replySiteFor,
     sameReplyPage,
+    siteScriptRegistrationId,
+    siteScriptRegistrationShape,
 } from './src/reply-access.js';
 import { captureV2ex, locateV2ex, readV2exPage } from './src/v2ex.js';
 import { captureX, locateX, readXPage } from './src/x.js';
@@ -40,8 +42,6 @@ const REPLY_TICKET_LIMIT = 32;
 const REPLY_TOKEN_CHARS = 64;
 const REPLY_ID_CHARS = 64;
 const LINUX_DO_BOOKMARK_MESSAGE = 'touchai-linuxdo-bookmark-confirmed';
-const SITE_BOOKMARK_MESSAGE = 'touchai-site-bookmark-confirmed';
-const SITE_BOOKMARK_RESET_MESSAGE = 'touchai-site-bookmark-reset';
 const FAVORITE_CANDIDATE_LIMIT = 128;
 
 const ADAPTERS = [
@@ -55,12 +55,12 @@ const ADAPTERS = [
 // A right-click names a reply only while its ticket lives in this worker's memory.
 const replyTickets = new Map();
 const replyInFlight = new Set();
-const replySiteGenerations = new Map();
+const pageSiteGenerations = new Map();
 const favoriteCandidates = new Map();
 const seenFavoriteCandidates = new Set();
 const siteBookmarkCandidates = new Map();
 const seenSiteBookmarkCandidates = new Set();
-let replySync = Promise.resolve();
+let pageScriptSync = Promise.resolve();
 let replyOrder = 0;
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -86,21 +86,21 @@ chrome.runtime.onInstalled.addListener(() => {
             documentUrlPatterns: REPLY_MENU_PATTERNS,
         });
     });
-    void queueReplySync();
+    void queuePageScriptSync();
 });
 
 chrome.runtime.onStartup?.addListener(() => {
-    void queueReplySync();
+    void queuePageScriptSync();
 });
 
 chrome.permissions?.onAdded?.addListener(() => {
-    void queueReplySync();
+    void queuePageScriptSync();
 });
 
 chrome.permissions?.onRemoved?.addListener((permissions) => {
     const removedOrigins = permissions?.origins ?? [];
     const affectedSites = [];
-    for (const site of REPLY_SITES) {
+    for (const site of PAGE_SCRIPT_SITES) {
         // A host grant lives in `origins`; `permissions` only ever names API permissions.
         const schemeWildcard = site.origin.startsWith('https://') ? 'https://*/*' : 'http://*/*';
         if (
@@ -111,14 +111,14 @@ chrome.permissions?.onRemoved?.addListener((permissions) => {
             continue;
         }
         // Retire now, so a registration answer still on its way cannot arm the site it lost.
-        bumpReplyGeneration(site.key);
-        retireReplySite(site.key);
+        bumpPageSiteGeneration(site.key);
+        retirePageSite(site.key);
         affectedSites.push(site);
     }
-    if (affectedSites.length === REPLY_SITES.length) {
-        void queueReplySync();
+    if (affectedSites.length === PAGE_SCRIPT_SITES.length) {
+        void queuePageScriptSync();
     } else {
-        for (const site of affectedSites) void queueReplySync(site.key);
+        for (const site of affectedSites) void queuePageScriptSync(site.key);
     }
 });
 
@@ -239,13 +239,13 @@ function failure(code) {
     return Object.assign(new Error(code), { code });
 }
 
-function replyGeneration(siteKey) {
-    if (!replySiteGenerations.has(siteKey)) replySiteGenerations.set(siteKey, 0);
-    return replySiteGenerations.get(siteKey);
+function pageSiteGeneration(siteKey) {
+    if (!pageSiteGenerations.has(siteKey)) pageSiteGenerations.set(siteKey, 0);
+    return pageSiteGenerations.get(siteKey);
 }
 
-function bumpReplyGeneration(siteKey) {
-    replySiteGenerations.set(siteKey, replyGeneration(siteKey) + 1);
+function bumpPageSiteGeneration(siteKey) {
+    pageSiteGenerations.set(siteKey, pageSiteGeneration(siteKey) + 1);
 }
 
 async function grantedOnce(site) {
@@ -258,29 +258,29 @@ async function grantedOnce(site) {
 }
 
 // One sweep at a time keeps a slow teardown from unarming a site the user just granted again.
-function queueReplySync(onlySiteKey = null) {
-    replySync = replySync
-        .then(() => sweepReplyInjection(onlySiteKey))
+function queuePageScriptSync(onlySiteKey = null) {
+    pageScriptSync = pageScriptSync
+        .then(() => sweepPageScriptInjection(onlySiteKey))
         .catch((error) => {
-            console.warn('touchai: reply injection sweep failed', error);
+            console.warn('touchai: page script injection sweep failed', error);
         });
-    return replySync;
+    return pageScriptSync;
 }
 
-async function sweepReplyInjection(onlySiteKey) {
-    for (const site of REPLY_SITES) {
+async function sweepPageScriptInjection(onlySiteKey) {
+    for (const site of PAGE_SCRIPT_SITES) {
         if (onlySiteKey && site.key !== onlySiteKey) continue;
-        const marker = replyGeneration(site.key);
+        const marker = pageSiteGeneration(site.key);
         const granted = await grantedOnce(site);
-        if (replyGeneration(site.key) !== marker) continue;
-        if (granted) await armReplySite(site, marker);
-        else await disarmReplySite(site);
+        if (pageSiteGeneration(site.key) !== marker) continue;
+        if (granted) await armPageScriptSite(site, marker);
+        else await disarmPageScriptSite(site);
     }
 }
 
-async function armReplySite(site, marker) {
+async function armPageScriptSite(site, marker) {
     if (!chrome.scripting?.registerContentScripts) return;
-    const registration = REPLY_REGISTRATION_SHAPE(site);
+    const registration = siteScriptRegistrationShape(site);
     try {
         await chrome.scripting.registerContentScripts([registration]);
     } catch {
@@ -288,25 +288,25 @@ async function armReplySite(site, marker) {
         try {
             await chrome.scripting.updateContentScripts([registration]);
         } catch (error) {
-            console.warn('touchai: reply script could not be armed', site.key, error);
+            console.warn('touchai: page script could not be armed', site.key, error);
             return;
         }
     }
     // A permission the user took back while this was open must not leave a live listener.
-    if (replyGeneration(site.key) !== marker) return;
-    await activateReplyScript(site, marker);
+    if (pageSiteGeneration(site.key) !== marker) return;
+    await activatePageScript(site, marker);
 }
 
-async function activateReplyScript(site, marker) {
+async function activatePageScript(site, marker) {
     // Only tabs of the origin the user granted are candidates, so no tabs permission is needed.
     for (const tabId of await candidateTabIds(site.origin)) {
-        if (replyGeneration(site.key) !== marker) return;
+        if (pageSiteGeneration(site.key) !== marker) return;
         const documentId = await pinnedTopDocument(tabId, site.origin);
-        if (!documentId || replyGeneration(site.key) !== marker) continue;
+        if (!documentId || pageSiteGeneration(site.key) !== marker) continue;
         try {
             await chrome.scripting.executeScript({
                 target: { tabId, documentIds: [documentId] },
-                files: REPLY_REGISTRATION_SHAPE(site).js,
+                files: siteScriptRegistrationShape(site).js,
             });
         } catch {
             // A tab that moved on mid-flight arms its next document when that document loads.
@@ -329,10 +329,10 @@ async function pinnedTopDocument(tabId, originPattern) {
     }
 }
 
-async function disarmReplySite(site) {
-    bumpReplyGeneration(site.key);
-    retireReplySite(site.key);
-    const id = replyRegistrationId(site.key);
+async function disarmPageScriptSite(site) {
+    bumpPageSiteGeneration(site.key);
+    retirePageSite(site.key);
+    const id = siteScriptRegistrationId(site.key);
     try {
         // The list says whether this id stands, so a never-granted site asks for nothing.
         const held = await chrome.scripting?.getRegisteredContentScripts?.({ ids: [id] });
@@ -341,11 +341,24 @@ async function disarmReplySite(site) {
             await chrome.scripting?.unregisterContentScripts?.({ ids: [id] });
         }
     } catch (error) {
-        console.warn('touchai: reply script could not be unarmed', site.key, error);
+        console.warn('touchai: page script could not be unarmed', site.key, error);
     } finally {
         // Removing a script never clears a page it already entered, so the page is always told.
-        await notifyReplyReset(site);
+        await notifySiteReset(site);
     }
+}
+
+function siteBookmarkName(siteKey) {
+    if (siteKey === 'x') return 'x.com';
+    if (siteKey === YOUTUBE_BOOKMARK_SITE.key) return YOUTUBE_BOOKMARK_SITE.site;
+    return null;
+}
+
+function siteBookmarkDefinition(siteName) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) return YOUTUBE_BOOKMARK_SITE;
+    if (siteName !== 'x.com') return null;
+    const site = replySiteByKey('x');
+    return site ? { ...site, site: siteName } : null;
 }
 
 async function candidateTabIds(origin) {
@@ -367,7 +380,7 @@ async function openTabIds() {
 }
 
 // A teardown speaks for one site, so another granted site keeps its listener.
-async function notifyReplyReset(site) {
+async function notifySiteReset(site) {
     for (const tabId of await openTabIds()) {
         try {
             await chrome.tabs.sendMessage(tabId, { type: REPLY_RESET_MESSAGE, site: site.key });
@@ -384,14 +397,15 @@ async function notifyReplyReset(site) {
                 // The LINUX DO favorite listener may not have been injected in this tab.
             }
         }
-        if (site.key === 'x') {
+        const bookmarkSite = siteBookmarkName(site.key);
+        if (bookmarkSite) {
             try {
                 await chrome.tabs.sendMessage(tabId, {
                     type: SITE_BOOKMARK_RESET_MESSAGE,
-                    site: 'x.com',
+                    site: bookmarkSite,
                 });
             } catch {
-                // The X bookmark listener may not be injected in this tab.
+                // A page without this bookmark listener has nothing to clear.
             }
         }
     }
@@ -544,12 +558,15 @@ async function acceptLinuxDoBookmark(message, sender) {
     if (feedback) await showFeedback(tabId, feedback);
 }
 
-function retireReplySite(siteKey) {
+function retirePageSite(siteKey) {
     eachReplyTicket((ticket) => {
         if (ticket.site !== siteKey) return;
         ticket.retired = true;
         replyTickets.delete(ticket.tabId);
     });
+    for (const candidate of siteBookmarkCandidates.values()) {
+        if (candidate.siteKey === siteKey) candidate.retired = true;
+    }
 }
 
 function trimReplyTickets() {
@@ -560,14 +577,17 @@ function trimReplyTickets() {
 
 async function acceptSiteBookmark(message, sender) {
     const tabId = sender?.tab?.id;
-    const site = String(message?.site ?? '') === 'x.com' ? replySiteByKey('x') : null;
+    const siteName = String(message?.site ?? '');
+    const site = siteBookmarkDefinition(siteName);
     const candidateId = String(message?.candidateId ?? '');
     const objectId = String(message?.objectId ?? '');
     const url = String(message?.url ?? '');
-    if (!site || site.key !== 'x' || !Number.isSafeInteger(tabId)) return;
+    const validObjectId =
+        siteName === 'x.com' ? /^\d{1,32}$/u.test(objectId) : /^[\w-]{6,32}$/u.test(objectId);
+    if (!site || !Number.isSafeInteger(tabId)) return;
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
     if (!sender.documentId || !site.page.test(url) || !sameReplyPage(sender.url, url)) return;
-    if (!/^[A-Za-z0-9_-]{1,64}$/u.test(candidateId) || !/^\d{1,32}$/u.test(objectId)) return;
+    if (!/^[A-Za-z0-9_-]{1,64}$/u.test(candidateId) || !validObjectId) return;
 
     const key = [tabId, sender.documentId, candidateId].join(':');
     if (seenSiteBookmarkCandidates.has(key)) return;
@@ -579,6 +599,8 @@ async function acceptSiteBookmark(message, sender) {
         key,
         tabId,
         documentId: String(sender.documentId),
+        siteKey: site.key,
+        siteName,
         objectId,
         url,
         retired: false,
@@ -591,7 +613,7 @@ async function acceptSiteBookmark(message, sender) {
         const config = await readLinkageConfig();
         if (!siteBookmarkCandidateIsCurrent(candidate) || !config) return;
         const granted = await grantedOnce(site);
-        const blocked = autoCaptureBlock({ config, site: 'x.com', granted, paired: true });
+        const blocked = autoCaptureBlock({ config, site: siteName, granted, paired: true });
         if (['disabled', 'excluded', 'not-granted', 'unverified'].includes(blocked)) return;
         if (blocked) throw failure(blocked);
 
@@ -606,7 +628,7 @@ async function acceptSiteBookmark(message, sender) {
         }
         const stillAllowed = autoCaptureBlock({
             config: currentConfig,
-            site: 'x.com',
+            site: siteName,
             granted: true,
             paired: true,
         });
@@ -614,40 +636,55 @@ async function acceptSiteBookmark(message, sender) {
 
         const verified = await chrome.scripting.executeScript({
             target: { tabId, documentIds: [candidate.documentId], allFrames: false },
-            func: readConfirmedXBookmark,
+            func:
+                siteName === YOUTUBE_BOOKMARK_SITE.site
+                    ? readConfirmedYouTubeBookmark
+                    : readConfirmedXBookmark,
             args: [candidate.objectId],
         });
         const state = verified?.[0];
+        const verifiedObjectId =
+            siteName === YOUTUBE_BOOKMARK_SITE.site
+                ? state?.result?.videoId
+                : state?.result?.objectId;
         if (
             !state ||
             state.frameId !== 0 ||
             state.documentId !== candidate.documentId ||
             !state.result?.saved ||
-            state.result.objectId !== candidate.objectId ||
+            verifiedObjectId !== candidate.objectId ||
             !sameReplyPage(state.result.url, candidate.url)
         ) {
             throw failure('bookmark-unconfirmed');
         }
         if (!siteBookmarkCandidateIsCurrent(candidate)) return;
 
+        const readPage = siteName === YOUTUBE_BOOKMARK_SITE.site ? readYouTubePage : readXPage;
         const [pageResult] = await chrome.scripting.executeScript({
             target: { tabId, documentIds: [candidate.documentId], allFrames: false },
-            func: readXPage,
-            args: ['parent'],
+            func: readPage,
+            args: siteName === YOUTUBE_BOOKMARK_SITE.site ? [] : ['parent'],
         });
+        const pageObjectId =
+            siteName === YOUTUBE_BOOKMARK_SITE.site
+                ? locateYouTube(pageResult?.result?.url)?.videoId
+                : pageResult?.result?.statusId;
         if (
             !pageResult ||
             pageResult.frameId !== 0 ||
             pageResult.documentId !== candidate.documentId ||
             !pageResult.result ||
-            pageResult.result.statusId !== candidate.objectId ||
+            pageObjectId !== candidate.objectId ||
             !sameReplyPage(pageResult.result.url, candidate.url)
         ) {
             throw failure('target-stale');
         }
         if (!siteBookmarkCandidateIsCurrent(candidate)) return;
 
-        const payload = captureX(pageResult.result, '', { intent: 'parent' });
+        const payload =
+            siteName === YOUTUBE_BOOKMARK_SITE.site
+                ? captureYouTube(pageResult.result, '', { intent: 'parent' })
+                : captureX(pageResult.result, '', { intent: 'parent' });
         feedback = feedbackFor(responseCode(await native.send(createCaptureEnvelope(payload))));
     } catch (error) {
         if (siteBookmarkCandidateIsCurrent(candidate)) {
@@ -689,6 +726,43 @@ function readConfirmedXBookmark(objectId) {
     };
 }
 
+function readConfirmedYouTubeBookmark(videoId) {
+    const currentUrl = new URL(location.href);
+    const currentVideoId =
+        currentUrl.origin === 'https://www.youtube.com' && currentUrl.pathname === '/watch'
+            ? currentUrl.searchParams.get('v')
+            : null;
+    const watchLaterOptions = [
+        ...document.querySelectorAll('button, [role="menuitem"], [role="menuitemcheckbox"]'),
+    ].filter((control) =>
+        /watch later|稍后观看|稍後觀看/iu.test(
+            [control.getAttribute('aria-label'), control.getAttribute('title'), control.textContent]
+                .filter(Boolean)
+                .join(' ')
+        )
+    );
+    const option = watchLaterOptions.length === 1 ? watchLaterOptions[0] : null;
+    const checked =
+        option?.getAttribute('aria-checked') ??
+        option?.getAttribute('aria-pressed') ??
+        option?.getAttribute('aria-selected') ??
+        null;
+    const label = option
+        ? [option.getAttribute('aria-label'), option.getAttribute('title'), option.textContent]
+              .filter(Boolean)
+              .join(' ')
+        : '';
+    const saved =
+        checked === 'true' ||
+        (/\bselected\b|已选中|已選中|已选择|已選擇/iu.test(label) &&
+            !/\bnot selected\b|未选中|未選中|未选择|未選擇/iu.test(label));
+    return {
+        url: location.href,
+        videoId: currentVideoId,
+        saved: currentVideoId === videoId && Boolean(option) && saved,
+    };
+}
+
 async function acceptReplyTarget(message, sender) {
     const site = replySiteByKey(message?.site);
     const tabId = sender?.tab?.id;
@@ -716,7 +790,7 @@ async function acceptReplyTarget(message, sender) {
         url,
         tabId,
         documentId: String(sender.documentId),
-        siteGeneration: replyGeneration(site.key),
+        siteGeneration: pageSiteGeneration(site.key),
         order: ++replyOrder,
         retired: false,
         confirmed: false,
@@ -732,7 +806,7 @@ async function acceptReplyTarget(message, sender) {
     if (
         candidate.retired ||
         replyTickets.get(tabId) !== candidate ||
-        candidate.siteGeneration !== replyGeneration(site.key)
+        candidate.siteGeneration !== pageSiteGeneration(site.key)
     ) {
         return;
     }
@@ -761,7 +835,7 @@ async function saveReply(tab, info) {
         if (!site || !sameReplyPage(info?.pageUrl, ticket.url)) throw failure('no-reply-target');
         if (!(await grantedOnce(site))) throw failure('not-authorized');
         // A grant the user took back while that answer was open means no page may be read.
-        if (ticket.retired || replyGeneration(ticket.site) !== ticket.siteGeneration) {
+        if (ticket.retired || pageSiteGeneration(ticket.site) !== ticket.siteGeneration) {
             throw failure('no-reply-target');
         }
         const adapter = adapterFor(ticket.url);
@@ -779,9 +853,9 @@ async function saveReply(tab, info) {
         const snapshot = result.result;
         if (!snapshot || !sameReplyPage(snapshot.url, ticket.url)) throw failure('target-stale');
         const payload = adapter.capture(snapshot, '', { intent: 'reply', reply: ticket.identity });
-        const marker = replyGeneration(site.key);
+        const marker = pageSiteGeneration(site.key);
         const granted = await grantedOnce(site);
-        if (!granted || marker !== replyGeneration(site.key) || ticket.retired) {
+        if (!granted || marker !== pageSiteGeneration(site.key) || ticket.retired) {
             throw failure('not-authorized');
         }
         const response = await native.send(createCaptureEnvelope(payload));

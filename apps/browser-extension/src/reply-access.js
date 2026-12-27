@@ -9,8 +9,11 @@ export const REPLY_MENU_TITLE = '保存这条回复到 TouchAI';
 export const REPLY_SCRIPT = 'src/reply-target.js';
 export const LINUX_DO_BOOKMARK_SCRIPT = 'src/linuxdo-bookmark.js';
 export const X_BOOKMARK_SCRIPT = 'src/x-bookmark.js';
+export const YOUTUBE_BOOKMARK_SCRIPT = 'src/youtube-bookmark.js';
 export const REPLY_TARGET_MESSAGE = 'touchai-reply-target';
 export const REPLY_RESET_MESSAGE = 'touchai-reply-reset';
+export const SITE_BOOKMARK_MESSAGE = 'touchai-site-bookmark-confirmed';
+export const SITE_BOOKMARK_RESET_MESSAGE = 'touchai-site-bookmark-reset';
 
 export const REPLY_SITES = [
     {
@@ -41,6 +44,16 @@ export const REPLY_SITES = [
 
 export const REPLY_MENU_PATTERNS = REPLY_SITES.map((site) => site.menuPattern);
 
+export const YOUTUBE_BOOKMARK_SITE = Object.freeze({
+    key: 'youtube',
+    site: 'youtube.com',
+    origin: 'https://www.youtube.com/*',
+    matchPattern: 'https://www.youtube.com/watch*',
+    page: /^https:\/\/www[.]youtube[.]com\/watch(?:[?].*)?$/u,
+});
+
+export const PAGE_SCRIPT_SITES = Object.freeze([...REPLY_SITES, YOUTUBE_BOOKMARK_SITE]);
+
 export function replySiteByKey(key) {
     return REPLY_SITES.find((site) => site.key === key) ?? null;
 }
@@ -52,6 +65,22 @@ export function replySiteFor(url) {
 
 export function replyRegistrationId(key) {
     return `touchai-reply-${key}`;
+}
+
+export function siteScriptRegistrationId(key) {
+    return key === 'youtube' ? 'touchai-site-bookmark-youtube' : replyRegistrationId(key);
+}
+
+export function siteScriptRegistrationShape(site) {
+    if (site.key !== 'youtube') return REPLY_REGISTRATION_SHAPE(site);
+    return {
+        id: siteScriptRegistrationId(site.key),
+        matches: [site.matchPattern],
+        js: [YOUTUBE_BOOKMARK_SCRIPT],
+        runAt: 'document_start',
+        allFrames: false,
+        world: 'ISOLATED',
+    };
 }
 
 /** The whole reply is read in the top frame only, and never in the page's own world. */

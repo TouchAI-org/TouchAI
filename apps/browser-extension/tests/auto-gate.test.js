@@ -62,10 +62,11 @@ describe('given a site has user-enabled collection, permission, and a native con
         );
     });
 
-    it('user gets LINUX DO capture after the signed-in save flow succeeds', () => {
-        assert.deepEqual([...VERIFIED_AUTO_SITES], ['linux.do']);
+    it('user gets capture only for sites with a completed signed-in save flow', () => {
+        assert.deepEqual([...VERIFIED_AUTO_SITES], ['linux.do', 'x.com']);
         assert.equal(autoCaptureBlock({ config: ON, site: 'linux.do', ...OK }), null);
-        for (const site of ['nodeseek.com', 'v2ex.com', 'x.com', 'youtube.com']) {
+        assert.equal(autoCaptureBlock({ config: ON, site: 'x.com', ...OK }), null);
+        for (const site of ['nodeseek.com', 'v2ex.com', 'youtube.com']) {
             assert.equal(autoCaptureBlock({ config: ON, site, ...OK }), 'unverified');
         }
     });

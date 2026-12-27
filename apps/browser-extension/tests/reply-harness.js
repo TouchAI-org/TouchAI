@@ -13,6 +13,7 @@ const ORIGIN_BY_SITE = {
     nodeseek: 'https://www.nodeseek.com/*',
     v2ex: 'https://www.v2ex.com/*',
     x: 'https://x.com/*',
+    youtube: 'https://www.youtube.com/*',
 };
 
 // The intents a desktop capture may be asked for, which is how a page reader announces itself.

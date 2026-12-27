@@ -1250,7 +1250,8 @@ describe('user reply save cannot be revived by a late answer (DOM stand-in)', ()
         await armedSite(world, 'linuxdo', 'https://linux.do/t/topic/1234', tree.root);
         world.hold('unregister');
         world.revoke('linuxdo');
-        await world.tick();
+        await world.quiesce();
+        assert.equal(world.pendingCount('unregister'), 1, 'the revoked site teardown is waiting');
         world.grant('linuxdo');
         await world.tick();
 
