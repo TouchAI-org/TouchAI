@@ -807,6 +807,14 @@
             !programmaticScroll &&
             wheelScrollTarget !== null
         ) {
+            if (
+                wheelScrollPending &&
+                wheelScrollRequestedMove &&
+                lastObservedScrollTop !== null &&
+                element.scrollTop !== lastObservedScrollTop
+            ) {
+                userScrollRevision += 1;
+            }
             const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
             element.scrollTop = Math.min(Math.max(0, wheelScrollTarget), maxScrollTop);
             lastObservedScrollTop = element.scrollTop;

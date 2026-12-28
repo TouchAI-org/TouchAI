@@ -335,6 +335,18 @@
         locale: locale.value,
     }));
     const markdownRenderKey = computed(() => `${markdownParseInput.value.locale}:${props.variant}`);
+
+    function hasLinkifiableText(content: string): boolean {
+        const linkify = streamingMarkdownParser.linkify as
+            | { test: (value: string) => boolean }
+            | undefined;
+        return (content.includes('.') || content.includes('@')) && Boolean(linkify?.test(content));
+    }
+
+    function hasParserTrimmedParagraphWhitespace(content: string): boolean {
+        return /^(?:[ \t]*\n|[ \t]+\S)|\n[ \t]*\n+[ \t]*\S/u.test(content);
+    }
+
     /**
      * Markstream still has to tokenize an open paragraph on every snapshot.
      * Plain assistant prose is the common case, so keep that safe subset as
@@ -350,6 +362,8 @@
             !/^(?: {0,3}\d+[.)](?:[ \t]|$)|(?: {4,}| {0,3}\t))/mu.test(
                 markdownParseInput.value.content
             ) &&
+            !hasParserTrimmedParagraphWhitespace(markdownParseInput.value.content) &&
+            !hasLinkifiableText(markdownParseInput.value.content) &&
             !/[\\`*_~#$[\]!|{}<>=+\-&^:]/u.test(markdownParseInput.value.content)
     );
 

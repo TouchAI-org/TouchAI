@@ -615,6 +615,29 @@ describe('user navigates a long conversation', () => {
 });
 
 describe('user follows streamed output', () => {
+    it('user keeps a wheel move when streamed growth runs before its scroll event', async () => {
+        const wrapper = mountScroller({ followOutput: false, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        setScrollMetrics(viewport, {
+            scrollTop: 590,
+            scrollHeight: 1_400,
+            clientHeight: 400,
+        });
+        await settleLayout();
+        const initialRevision = wrapper.vm.getState().userScrollRevision;
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.scrollTop = 550;
+        await wrapper.setProps({
+            items: [...items, { id: 'streamed', label: 'New streamed text' }],
+        });
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(wrapper.vm.getState().userScrollRevision).toBe(initialRevision + 1);
+        expect(viewport.scrollTop).toBe(550);
+    });
+
     it('user reverses a wheel attempt at the top without losing the valid scroll destination', async () => {
         const wrapper = mountScroller({ followOutput: false, preserveScrollPosition: true });
         const viewport = viewportOf(wrapper);

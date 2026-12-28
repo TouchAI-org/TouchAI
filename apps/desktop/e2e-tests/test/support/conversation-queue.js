@@ -272,10 +272,8 @@ export async function clickMessageAction(message, testId) {
                             if (target && (target === element || element.contains(target))) {
                                 return {
                                     hitsAction: true,
-                                    offset: {
-                                        x: Math.round(x - rect.left - rect.width / 2),
-                                        y: Math.round(y - rect.top - rect.height / 2),
-                                    },
+                                    x: Math.round(x),
+                                    y: Math.round(y),
                                 };
                             }
                         }
@@ -305,7 +303,52 @@ export async function clickMessageAction(message, testId) {
             { cause: error }
         );
     }
-    await action.click(hitTarget.offset);
+    const clickToken = `${message.id}:${testId}:${Date.now()}`;
+    await browser.execute(
+        (element, token) => {
+            window.__touchaiE2eMessageActionClick = null;
+            element.addEventListener(
+                'click',
+                () => {
+                    window.__touchaiE2eMessageActionClick = token;
+                },
+                { once: true }
+            );
+        },
+        action,
+        clickToken
+    );
+    try {
+        await browser.performActions([
+            {
+                type: 'pointer',
+                id: 'queue-message-action-click',
+                parameters: { pointerType: 'mouse' },
+                actions: [
+                    {
+                        type: 'pointerMove',
+                        duration: 0,
+                        origin: 'viewport',
+                        x: hitTarget.x,
+                        y: hitTarget.y,
+                    },
+                    { type: 'pointerDown', button: 0 },
+                    { type: 'pointerUp', button: 0 },
+                ],
+            },
+        ]);
+    } finally {
+        await browser.releaseActions();
+    }
+    await browser.waitUntil(
+        () =>
+            browser.execute((token) => window.__touchaiE2eMessageActionClick === token, clickToken),
+        {
+            timeout: 3000,
+            interval: 50,
+            timeoutMsg: `The ${testId} action did not receive a user click event.`,
+        }
+    );
 }
 
 export async function hoverPendingAction(message, testId) {

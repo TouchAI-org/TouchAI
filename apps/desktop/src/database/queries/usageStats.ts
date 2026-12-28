@@ -382,11 +382,15 @@ export const getUsageSummary = async (
                       outputTokens: sql<number>`coalesce(sum(case
                           when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
                               and json_extract(${messageParts.data}, '$.usage.outputTokens') > 0
+                              and coalesce(json_extract(${messageParts.data}, '$.toolCallsInStep'), 0) = 0
+                              and coalesce(json_extract(${messageParts.data}, '$.finishReason'), '') not in ('tool_calls', 'tool_use')
                           then json_extract(${messageParts.data}, '$.usage.outputTokens')
                           else 0 end), 0)`,
                       flowMs: sql<number>`coalesce(sum(case
                           when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
                               and json_extract(${messageParts.data}, '$.usage.outputTokens') > 0
+                              and coalesce(json_extract(${messageParts.data}, '$.toolCallsInStep'), 0) = 0
+                              and coalesce(json_extract(${messageParts.data}, '$.finishReason'), '') not in ('tool_calls', 'tool_use')
                           then json_extract(${messageParts.data}, '$.timing.flowMs')
                           else 0 end), 0)`,
                   })

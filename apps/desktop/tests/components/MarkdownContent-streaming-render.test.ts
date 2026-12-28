@@ -26,6 +26,57 @@ afterEach(() => {
 });
 
 describe('user reads a streamed Markdown answer', () => {
+    it('user given a linkifiable address in a plain stream sees it linked before and after completion', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true },
+        });
+
+        try {
+            await wrapper.setProps({ content: 'Visit www.example.com' });
+            await vi.advanceTimersByTimeAsync(200);
+
+            const link = wrapper.get('.touchai-markdown').get('a');
+            expect(link.text()).toBe('www.example.com');
+            const streamedHref = link.attributes('href');
+
+            await wrapper.setProps({ final: true, streaming: false });
+            await vi.advanceTimersByTimeAsync(200);
+
+            const settledLink = wrapper.get('.touchai-markdown').get('a');
+            expect(settledLink.text()).toBe('www.example.com');
+            expect(settledLink.attributes('href')).toBe(streamedHref);
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it.each([
+        ['a leading line break', '\nHello'],
+        ['leading spaces', '  Hello'],
+    ])(
+        'user given a paragraph starting with %s sees stable whitespace when streaming finishes',
+        async (_description, content) => {
+            vi.useFakeTimers();
+            const wrapper = mount(MarkdownContent, {
+                props: { content: '', final: false, streaming: true },
+            });
+
+            try {
+                await wrapper.setProps({ content });
+                await vi.advanceTimersByTimeAsync(200);
+                const streamedText = wrapper.get('.touchai-markdown').element.textContent;
+
+                await wrapper.setProps({ final: true, streaming: false });
+                await vi.advanceTimersByTimeAsync(200);
+
+                expect(wrapper.get('.touchai-markdown').element.textContent).toBe(streamedText);
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
     it.each([
         ['four leading spaces', '    print hello'],
         ['five leading spaces', '     print hello'],

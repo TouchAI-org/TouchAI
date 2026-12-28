@@ -46,6 +46,8 @@ function runWorkspaceCommand(
     options: {
         cwd: string;
         timeout: number;
+        timeoutStartMarker?: string;
+        timeoutStartTimeout?: number;
         shell?: boolean;
         env?: NodeJS.ProcessEnv;
     }
@@ -57,29 +59,56 @@ function runWorkspaceCommand(
             shell: options.shell,
             detached: process.platform !== 'win32',
             windowsHide: true,
-            stdio: ['ignore', 'ignore', 'pipe'],
+            stdio: ['ignore', 'pipe', 'pipe'],
         });
         let stderr = '';
         let timedOut = false;
         let terminationError: Error | undefined;
-        const timeout = setTimeout(() => {
-            if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+        let timeout: ReturnType<typeof setTimeout> | null = null;
+        const armTimeout = (duration: number) => {
+            timeout = setTimeout(() => {
+                if (
+                    child.pid === undefined ||
+                    child.exitCode !== null ||
+                    child.signalCode !== null
+                ) {
+                    return;
+                }
+                timedOut = true;
+                try {
+                    terminateChildProcessTree(child.pid);
+                } catch (error) {
+                    terminationError = error instanceof Error ? error : new Error(String(error));
+                }
+            }, duration);
+        };
+        const timeoutStartMarker = options.timeoutStartMarker;
+        let markerBuffer = '';
+        let timeoutStarted = !timeoutStartMarker;
+        if (timeoutStartMarker) {
+            armTimeout(options.timeoutStartTimeout ?? 10_000);
+        } else {
+            armTimeout(options.timeout);
+        }
+
+        child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+            if (!timeoutStartMarker || timeoutStarted) return;
+            markerBuffer += chunk;
+            if (markerBuffer.includes(timeoutStartMarker)) {
+                timeoutStarted = true;
+                if (timeout !== null) clearTimeout(timeout);
+                timeout = null;
+                armTimeout(options.timeout);
                 return;
             }
-            timedOut = true;
-            try {
-                terminateChildProcessTree(child.pid);
-            } catch (error) {
-                terminationError = error instanceof Error ? error : new Error(String(error));
-            }
-        }, options.timeout);
-
+            markerBuffer = markerBuffer.slice(-Math.max(0, timeoutStartMarker.length - 1));
+        });
         child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
             stderr += chunk;
         });
 
         const finish = (result: WorkspaceCommandResult) => {
-            clearTimeout(timeout);
+            if (timeout !== null) clearTimeout(timeout);
             resolve(result);
         };
 
@@ -209,19 +238,26 @@ describe('given the two extracted packages are production workspace dependencies
         const script = [
             "const { spawn } = require('node:child_process');",
             "const { writeFileSync } = require('node:fs');",
-            "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-            "writeFileSync('ready', String(child.pid));",
-            'setInterval(() => {}, 1000);',
+            'setTimeout(() => {',
+            "  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+            "  writeFileSync('ready', String(child.pid));",
+            "  process.stdout.write('fixture-ready\\n');",
+            '  setInterval(() => {}, 1000);',
+            '}, 1500);',
         ].join('\n');
 
         try {
             const run = await runWorkspaceCommand(process.execPath, ['-e', script], {
                 cwd: fixture,
                 timeout: 250,
+                timeoutStartMarker: 'fixture-ready',
+                timeoutStartTimeout: 5_000,
             });
 
-            childPid = Number(await readFile(join(fixture, 'ready'), 'utf8'));
             expect(run.error?.code).toBe('ETIMEDOUT');
+            const ready = await readFile(join(fixture, 'ready'), 'utf8').catch(() => null);
+            expect(ready).not.toBeNull();
+            childPid = Number(ready);
             expect(() => process.kill(childPid, 0)).toThrow();
         } finally {
             if (childPid > 0) {
@@ -233,7 +269,7 @@ describe('given the two extracted packages are production workspace dependencies
             }
             await rm(fixture, { recursive: true, force: true });
         }
-    });
+    }, 10_000);
     it.each([
         'packages/agent-core/src/create.ts',
         'packages/models/src/providers/openai.ts',
