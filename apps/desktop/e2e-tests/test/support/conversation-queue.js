@@ -191,27 +191,121 @@ export function loadingMessage(state) {
 
 export async function clickMessageAction(message, testId) {
     const action = await $(`[data-message-id="${message.id}"] [data-testid="${testId}"]`);
-    await browser.execute((element) => {
-        element.scrollIntoView({ block: 'center', inline: 'nearest' });
-    }, action);
-    await action.waitForClickable();
-    const hitTarget = await browser.execute((element) => {
-        const rect = element.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const target = document.elementFromPoint(centerX, centerY);
+    const wheel = await browser.execute((element) => {
+        const viewport = element.closest('[data-slot="message-scroller-viewport"]');
+        if (!viewport) return null;
+        const viewportRect = viewport.getBoundingClientRect();
+        const actionRect = element.getBoundingClientRect();
         return {
-            hitsAction: Boolean(target && (target === element || element.contains(target))),
-            target: target?.outerHTML?.slice(0, 240) ?? null,
-            rect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left },
+            x: Math.round(viewportRect.left + viewportRect.width / 2),
+            y: Math.round(viewportRect.top + viewportRect.height / 2),
+            deltaY: Math.round(
+                actionRect.top +
+                    actionRect.height / 2 -
+                    (viewportRect.top + viewportRect.height / 2)
+            ),
         };
     }, action);
-    if (!hitTarget.hitsAction) {
+    if (!wheel) {
+        throw new Error(`The ${testId} action did not belong to a conversation scroll area.`);
+    }
+    if (wheel.deltaY !== 0) {
+        await browser.performActions([
+            {
+                type: 'wheel',
+                id: 'queue-action-scroll',
+                actions: [
+                    {
+                        type: 'scroll',
+                        origin: 'viewport',
+                        x: wheel.x,
+                        y: wheel.y,
+                        deltaX: 0,
+                        deltaY: wheel.deltaY,
+                        duration: 0,
+                    },
+                ],
+            },
+        ]);
+        await browser.releaseActions();
+    }
+    await action.waitForClickable();
+    let previousRect;
+    await browser.waitUntil(
+        async () => {
+            const current = await browser.execute((element) => {
+                const row = element.closest('[data-queue-message]') ?? element;
+                const { top, right, bottom, left } = element.getBoundingClientRect();
+                return {
+                    rect: { top, right, bottom, left },
+                    animating: row
+                        .getAnimations({ subtree: true })
+                        .some(
+                            (animation) => animation.pending || animation.playState === 'running'
+                        ),
+                };
+            }, action);
+            const stable = Object.entries(current.rect).every(
+                ([coordinate, value]) => value === previousRect?.[coordinate]
+            );
+            previousRect = current.rect;
+            return stable && !current.animating;
+        },
+        {
+            timeout: 5000,
+            interval: 50,
+            timeoutMsg: `The ${testId} action did not settle in a stable position before clicking.`,
+        }
+    );
+    let hitTarget;
+    try {
+        await browser.waitUntil(
+            async () => {
+                hitTarget = await browser.execute((element) => {
+                    const rect = element.getBoundingClientRect();
+                    const clickFractions = [0.5, 0.2, 0.8];
+                    for (const yFraction of clickFractions) {
+                        for (const xFraction of clickFractions) {
+                            const x = rect.left + rect.width * xFraction;
+                            const y = rect.top + rect.height * yFraction;
+                            const target = document.elementFromPoint(x, y);
+                            if (target && (target === element || element.contains(target))) {
+                                return {
+                                    hitsAction: true,
+                                    offset: {
+                                        x: Math.round(x - rect.left - rect.width / 2),
+                                        y: Math.round(y - rect.top - rect.height / 2),
+                                    },
+                                };
+                            }
+                        }
+                    }
+                    const target = document.elementFromPoint(
+                        rect.left + rect.width / 2,
+                        rect.top + rect.height / 2
+                    );
+                    return {
+                        hitsAction: false,
+                        target: target?.outerHTML?.slice(0, 240) ?? null,
+                        rect: {
+                            top: rect.top,
+                            right: rect.right,
+                            bottom: rect.bottom,
+                            left: rect.left,
+                        },
+                    };
+                }, action);
+                return hitTarget.hitsAction;
+            },
+            { timeout: 5000, interval: 50 }
+        );
+    } catch (error) {
         throw new Error(
-            `The ${testId} action was covered at its click point: ${JSON.stringify(hitTarget)}.`
+            `The ${testId} action stayed covered before clicking: ${JSON.stringify(hitTarget)}.`,
+            { cause: error }
         );
     }
-    await action.click();
+    await action.click(hitTarget.offset);
 }
 
 export async function hoverPendingAction(message, testId) {
