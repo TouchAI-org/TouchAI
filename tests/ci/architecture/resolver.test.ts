@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { buildModuleGraph } from '../../../tooling/architecture/module-graph.mjs';
 import { createModuleResolver } from '../../../tooling/architecture/module-resolver.mjs';
 
 const roots: string[] = [];
@@ -58,5 +59,23 @@ describe('given glob imports resolved through TypeScript aliases', () => {
         expect(() => resolver.expandGlob('@/literal/*.ts', importer)).toThrow(
             '[invalid-glob-alias]'
         );
+    });
+});
+
+describe('given an entry point in a repository with unrelated sources', () => {
+    it('user checks its dependency graph without parsing unrelated source files', () => {
+        const { root } = fixture();
+        writeFileSync(join(root, 'src/entry.ts'), "import './reachable.js';\n");
+        writeFileSync(join(root, 'src/reachable.ts'), 'export const value = 1;\n');
+        writeFileSync(join(root, 'src/unrelated.ts'), 'export const = ;\n');
+
+        const graph = buildModuleGraph({
+            projectRoot: root,
+            srcRoot: root,
+            entryPoints: ['src/entry.ts'],
+        });
+
+        expect(graph.parseErrors).toEqual([]);
+        expect([...graph.nodes.keys()]).toEqual(['src/entry.ts', 'src/reachable.ts']);
     });
 });

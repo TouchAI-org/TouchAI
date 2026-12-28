@@ -100,6 +100,46 @@ function seedToolPart(
         .run(part.id, part.type ?? 'tool_call', JSON.stringify(part.data), part.id, part.createdAt);
 }
 
+function seedResponseCall(
+    database: ReturnType<typeof openMigratedDatabase>,
+    call: {
+        turnId: number;
+        messageId: number;
+        outputTokens: number;
+        flowMs: number;
+        hasToolCall?: boolean;
+    }
+) {
+    database
+        .prepare("INSERT INTO messages (id, session_id, role) VALUES (?, 1, 'assistant')")
+        .run(call.messageId);
+    database
+        .prepare('UPDATE session_turns SET response_message_id = ? WHERE id = ?')
+        .run(call.messageId, call.turnId);
+    database
+        .prepare(
+            `INSERT INTO message_parts (message_id, type, content, data, sort_order)
+             VALUES (?, 'llm_call', '', ?, 1)`
+        )
+        .run(
+            call.messageId,
+            JSON.stringify({
+                usage: { outputTokens: call.outputTokens },
+                timing: { flowMs: call.flowMs },
+                toolCallsInStep: call.hasToolCall ? 1 : 0,
+                finishReason: call.hasToolCall ? 'tool_calls' : 'stop',
+            })
+        );
+    if (call.hasToolCall) {
+        database
+            .prepare(
+                `INSERT INTO message_parts (message_id, type, content, data, sort_order)
+                 VALUES (?, 'tool_call', '', '{}', 2)`
+            )
+            .run(call.messageId);
+    }
+}
+
 describe('user reads the latency figures at the top of the usage page', () => {
     it('user sees the first-text average once a turn reported it', async () => {
         const database = openMigratedDatabase();
@@ -150,6 +190,106 @@ describe('user reads the latency figures at the top of the usage page', () => {
 
         // 100 output tokens over one 2s request is 50 tok/s.
         expect(summary.decodeSpeed).toBeCloseTo(50);
+    });
+
+    it('user sees provider flow speed without counting waiting and tool time', async () => {
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        seedTurn(database, {
+            id: 1,
+            modelId: 1,
+            createdAt: '2026-05-01 09:10:00',
+            outputTokens: 100,
+            durationMs: 5_000,
+        });
+        database.exec(`
+            INSERT INTO messages (id, session_id, role)
+            VALUES (1, 1, 'assistant');
+            UPDATE session_turns SET response_message_id = 1 WHERE id = 1;
+            INSERT INTO message_parts (message_id, type, content, data, sort_order)
+            VALUES (
+                1,
+                'llm_call',
+                '',
+                '{"usage":{"outputTokens":100},"timing":{"flowMs":400,"durationMs":5000}}',
+                1
+            );
+            INSERT INTO message_parts (message_id, type, content, data, sort_order)
+            VALUES (
+                1,
+                'llm_call',
+                '',
+                '{"usage":{"outputTokens":0},"timing":{"flowMs":400,"durationMs":5000}}',
+                2
+            );
+        `);
+
+        const { summary } = await getUsageDashboardSnapshot(WIDE, []);
+
+        // flowMs covers 10%-90% of output, so count its corresponding 80 tokens.
+        expect(summary.decodeSpeed).toBeCloseTo(200);
+    });
+
+    it('user measures only streamed output whose timing excludes tool arguments', async () => {
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        seedTurn(database, {
+            id: 1,
+            modelId: 1,
+            createdAt: '2026-05-01 09:10:00',
+            outputTokens: 100,
+            durationMs: 5_000,
+        });
+        seedTurn(database, {
+            id: 2,
+            modelId: 1,
+            createdAt: '2026-05-01 09:20:00',
+            outputTokens: 1_000,
+            durationMs: 10_000,
+        });
+        seedResponseCall(database, {
+            turnId: 1,
+            messageId: 1,
+            outputTokens: 100,
+            flowMs: 400,
+        });
+        seedResponseCall(database, {
+            turnId: 2,
+            messageId: 2,
+            outputTokens: 1_000,
+            flowMs: 1_000,
+            hasToolCall: true,
+        });
+
+        const { summary } = await getUsageDashboardSnapshot(WIDE, []);
+
+        expect(summary.decodeSpeed).toBeCloseTo(200);
+    });
+
+    it('user falls back to turn duration when every measured response includes tool arguments', async () => {
+        const database = openMigratedDatabase();
+        routeQueriesTo(database);
+        seed(database);
+        seedTurn(database, {
+            id: 1,
+            modelId: 1,
+            createdAt: '2026-05-01 09:10:00',
+            outputTokens: 1_000,
+            durationMs: 10_000,
+        });
+        seedResponseCall(database, {
+            turnId: 1,
+            messageId: 1,
+            outputTokens: 1_000,
+            flowMs: 1_000,
+            hasToolCall: true,
+        });
+
+        const { summary } = await getUsageDashboardSnapshot(WIDE, []);
+
+        expect(summary.decodeSpeed).toBeCloseTo(100);
     });
 
     it('user gets no decode speed when no duration was recorded', async () => {

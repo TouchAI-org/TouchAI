@@ -24,6 +24,10 @@ export default defineConfig({
                 test: {
                     name: 'desktop',
                     environment: 'jsdom',
+                    // Desktop integration tests may start Vite, a real agent window,
+                    // or an async component tree in a worker under full-suite load.
+                    testTimeout: 20_000,
+                    hookTimeout: 20_000,
                     include: ['tests/**/*.test.{ts,js}'],
                     setupFiles: ['./tests/setup/vitest.ts'],
                 },

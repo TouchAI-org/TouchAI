@@ -9,7 +9,7 @@ describe('user waits for content', () => {
         setLocale('zh-CN');
     });
 
-    it('user uses the supplied cursor outline without a logo image or visible loading text', () => {
+    it('user given the brand variant, when loading, then sees the cursor outline with its accessible label', () => {
         const wrapper = mount(LoadingState, {
             props: { variant: 'brand', message: '正在加载模型服务设置...' },
         });
@@ -28,7 +28,7 @@ describe('user waits for content', () => {
         wrapper.unmount();
     });
 
-    it('user keeps sweep gradients unique when multiple loading indicators are mounted', () => {
+    it('user given multiple brand indicators, when mounted together, then sees unique sweep gradients', () => {
         const wrapper = mount({
             components: { LoadingState },
             template: '<div><LoadingState variant="brand" /><LoadingState variant="brand" /></div>',
@@ -47,7 +47,7 @@ describe('user waits for content', () => {
         wrapper.unmount();
     });
 
-    it('user sees the accessible loading label without adding visible copy', () => {
+    it('user given the default loading state, when it mounts, then sees only its accessible label', () => {
         setLocale('en-US');
         const wrapper = mount(LoadingState);
 

@@ -63,13 +63,13 @@ test('user who reduces motion still completes a dialog exit when it closes', asy
         await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
         // Reka presence relies on this browser event to release retained content.
         return new Promise<string>((resolve) => {
-            dialog.addEventListener(
-                'animationend',
-                () => resolve(getComputedStyle(dialog).opacity),
-                {
-                    once: true,
-                }
-            );
+            const handleAnimationEnd = (event: AnimationEvent) => {
+                if (event.target !== dialog || event.animationName !== 't-modal-out') return;
+
+                dialog.removeEventListener('animationend', handleAnimationEnd);
+                resolve(getComputedStyle(dialog).opacity);
+            };
+            dialog.addEventListener('animationend', handleAnimationEnd);
             dialog.dataset.state = 'closed';
         });
     });

@@ -188,6 +188,32 @@ describe('user reads what state the tool call is in', () => {
         wrapper.unmount();
     });
 
+    it('user sees new tool output within the render window with leading whitespace while the call executes', async () => {
+        vi.useFakeTimers();
+        const existingOutput = ' previous line\n';
+        const nextOutput = ' first line\n';
+        const runningCall = makeToolCall({ status: 'executing', result: existingOutput });
+        const wrapper = mount(ToolCallItem, { props: { toolCall: runningCall } });
+
+        try {
+            await wrapper.find('.tool-call-toggle').trigger('click');
+            await wrapper.setProps({
+                toolCall: { ...runningCall, result: `${existingOutput}${nextOutput}` },
+            });
+            await vi.advanceTimersByTimeAsync(120);
+
+            const output = wrapper.find('.tool-call-terminal-output[data-slot="code-surface"]');
+            expect(output.element.textContent?.startsWith(' ')).toBe(true);
+            expect(output.element.textContent).toBe(`${existingOutput}${nextOutput}`);
+            expect(
+                wrapper.find('.tool-call-terminal-output .touchai-stream-blur-unit').exists()
+            ).toBe(true);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
     it('user sees a running state while the tool waits for approval', () => {
         const wrapper = mountItem({ status: 'awaiting_approval' });
 

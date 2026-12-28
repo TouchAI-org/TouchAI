@@ -9,7 +9,14 @@ const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 let graph: ReturnType<typeof buildModuleGraph>;
 
 beforeAll(() => {
-    graph = buildModuleGraph({ projectRoot, srcRoot: projectRoot });
+    graph = buildModuleGraph({
+        projectRoot,
+        srcRoot: projectRoot,
+        entryPoints: [
+            'apps/desktop/src/modules/models/index.ts',
+            'apps/desktop/src/app/api/models/metadata.ts',
+        ],
+    });
     expect(graph.parseErrors).toEqual([]);
     expect(graph.sourceErrors).toEqual([]);
 }, 60_000);

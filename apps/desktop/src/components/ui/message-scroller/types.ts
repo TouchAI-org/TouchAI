@@ -13,6 +13,7 @@ export interface MessageScrollerState {
     scrollTop: number;
     scrollHeight: number;
     clientHeight: number;
+    userScrollRevision: number;
 }
 
 export type MessageScrollerAlignment = 'start' | 'center' | 'end';

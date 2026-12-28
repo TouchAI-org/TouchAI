@@ -41,6 +41,29 @@ export const ReadingType: StoryObj = {
     }),
 };
 
+export const LiveText: StoryObj = {
+    render: (args) => ({
+        components: { MarkdownContent },
+        setup() {
+            providePreviewCapabilities();
+            const inlineCode = Boolean((args as { inlineCode?: boolean }).inlineCode);
+            const content = ref(inlineCode ? '`read' : 'The answer is');
+            const streaming = ref(true);
+            function append() {
+                content.value += inlineCode ? 'y' : ' ready';
+            }
+            function finish() {
+                if (inlineCode) content.value += '`';
+                streaming.value = false;
+            }
+            return { content, streaming, append, finish };
+        },
+        template: `<div class="p-4"><MarkdownContent data-testid="live-markdown-answer" :content="content" :streaming="streaming" :final="!streaming" /><button data-testid="append-live-answer" @click="append">Append</button><button data-testid="finish-live-answer" @click="finish">Finish</button></div>`,
+    }),
+};
+
+export const LiveInlineCode: StoryObj = { ...LiveText, args: { inlineCode: true } };
+
 export const LiveReasoning: StoryObj = {
     render: () => ({
         components: { ReasoningBlock },

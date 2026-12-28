@@ -101,6 +101,7 @@
                             data-no-i18n="true"
                             translate="no"
                             :text="resultText"
+                            :streaming="isExecuting"
                         />
                         <p v-else class="tool-call-terminal-status hairline-t pt-3">
                             {{ resultText }}
@@ -369,7 +370,8 @@
     const builtinDurationText = computed(() => formatDurationLabel(props.toolCall.durationMs));
     const resultText = computed(() => {
         if (props.toolCall.status === 'executing') {
-            return t('conversation.toolCall.executing');
+            const partialResult = props.toolCall.result;
+            return partialResult?.length ? partialResult : t('conversation.toolCall.executing');
         }
 
         if (props.toolCall.status === 'awaiting_approval') {
@@ -396,7 +398,7 @@
         return t('conversation.toolCall.noOutput');
     });
     const isResultPayload = computed(() => {
-        return Boolean(props.toolCall.result?.trim());
+        return Boolean(props.toolCall.result?.length);
     });
 
     function formatJson(value: unknown): string {

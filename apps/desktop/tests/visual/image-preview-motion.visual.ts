@@ -124,7 +124,40 @@ for (const width of [420, 750]) {
             '.pswp__item[aria-hidden="false"] .pswp__img:not(.pswp__img--placeholder)'
         );
         await expect(firstImage).toBeVisible();
-        await expect(viewer.locator('.pswp__container')).toHaveCSS('clip-path', 'none');
+        const container = viewer.locator('.pswp__container');
+        await expect(container).toHaveCSS('clip-path', 'none');
+        await page.waitForFunction(
+            async () => {
+                const element = document.querySelector<HTMLElement>(
+                    '.touchai-image-preview .pswp__container'
+                );
+                if (!element) return false;
+
+                const bounds = () => {
+                    const rect = element.getBoundingClientRect();
+                    return [rect.x, rect.y, rect.width, rect.height];
+                };
+
+                let previous = bounds();
+                let stableFrames = 0;
+                for (let frame = 0; frame < 5; frame++) {
+                    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                    const current = bounds();
+                    if (
+                        current.every((value, index) => Math.abs(value - previous[index]!) <= 0.1)
+                    ) {
+                        stableFrames += 1;
+                    } else {
+                        stableFrames = 0;
+                    }
+                    if (stableFrames >= 3) return true;
+                    previous = current;
+                }
+                return false;
+            },
+            undefined,
+            { polling: 'raf' }
+        );
         const entered = await page.evaluate(
             () => (window as CornerMotionWindow).imageCornerTrace!.frames
         );
