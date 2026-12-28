@@ -25,11 +25,15 @@ for (const [story, initial, updated] of [
         await expect(answer).toHaveText(updated, { timeout: 30_000 });
 
         const reveal = await answer.evaluate((element) => {
-            const animation = element
-                .getAnimations({ subtree: true })
-                .find(
-                    (candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0
+            const animation = element.getAnimations({ subtree: true }).find((candidate) => {
+                if (!(candidate.effect instanceof KeyframeEffect)) return false;
+                const target = candidate.effect.target;
+                return (
+                    target instanceof Element &&
+                    target.matches('.text-node-stream-delta, .inline-code-stream-delta') &&
+                    Number(candidate.effect.getComputedTiming().duration ?? 0) > 0
                 );
+            });
             if (!animation) return null;
             const target = (animation.effect as KeyframeEffect).target as Element;
             const duration = Number(animation.effect?.getComputedTiming().duration ?? 0);
