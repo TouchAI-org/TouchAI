@@ -585,6 +585,11 @@
         var(--stream-unit-delay, 0ms) both;
 }
 
+/* Keep Markstream's incremental text nodes on the shared blur reveal. */
+.touchai-markdown .markstream-vue :is(.text-node-stream-delta, .inline-code-stream-delta) {
+    animation-name: t-stream-blur-in;
+}
+
 .touchai-stream-word {
     white-space: nowrap;
 }
@@ -629,7 +634,18 @@
     animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal) both !important;
 }
 
+:root[data-reduced-motion]
+    .touchai-markdown
+    .markstream-vue
+    :is(.text-node-stream-delta, .inline-code-stream-delta) {
+    animation-name: t-stream-fade-in;
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .touchai-markdown .markstream-vue :is(.text-node-stream-delta, .inline-code-stream-delta) {
+        animation-name: t-stream-fade-in;
+    }
+
     .touchai-stream-blur-unit {
         animation: t-stream-fade-in var(--stream-reduced-fade-duration) var(--ease-stream-reveal)
             both !important;

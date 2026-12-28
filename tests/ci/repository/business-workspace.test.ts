@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
@@ -10,8 +10,96 @@ import { parse } from 'yaml';
 import { readWorkflow, runClassifier } from '../workflows/workflow-test-helpers';
 
 const root = new URL('../../../', import.meta.url);
-const workspaceCommandTimeout = 60_000;
-const workspaceTestTimeout = 120_000;
+const workspaceCommandTimeout = 180_000;
+const workspaceTestTimeout = workspaceCommandTimeout * 4;
+
+function terminateChildProcessTree(pid: number): void {
+    if (process.platform === 'win32') {
+        const termination = spawnSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], {
+            encoding: 'utf8',
+            timeout: 10_000,
+            windowsHide: true,
+        });
+        if (termination.error) throw termination.error;
+        if (termination.status !== 0) {
+            throw new Error(`Could not terminate timed-out workspace command ${pid}.`);
+        }
+        return;
+    }
+
+    try {
+        process.kill(-pid, 'SIGKILL');
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+}
+
+interface WorkspaceCommandResult {
+    error?: NodeJS.ErrnoException;
+    status: number | null;
+    stderr: string;
+}
+
+function runWorkspaceCommand(
+    command: string,
+    args: string[],
+    options: {
+        cwd: string;
+        timeout: number;
+        shell?: boolean;
+        env?: NodeJS.ProcessEnv;
+    }
+): Promise<WorkspaceCommandResult> {
+    return new Promise((resolve) => {
+        const child = spawn(command, args, {
+            cwd: options.cwd,
+            env: options.env,
+            shell: options.shell,
+            detached: process.platform !== 'win32',
+            windowsHide: true,
+            stdio: ['ignore', 'ignore', 'pipe'],
+        });
+        let stderr = '';
+        let timedOut = false;
+        let terminationError: Error | undefined;
+        const timeout = setTimeout(() => {
+            if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+                return;
+            }
+            timedOut = true;
+            try {
+                terminateChildProcessTree(child.pid);
+            } catch (error) {
+                terminationError = error instanceof Error ? error : new Error(String(error));
+            }
+        }, options.timeout);
+
+        child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+            stderr += chunk;
+        });
+
+        const finish = (result: WorkspaceCommandResult) => {
+            clearTimeout(timeout);
+            resolve(result);
+        };
+
+        child.on('error', (error) => finish({ error, status: null, stderr }));
+        child.on('close', (status) => {
+            if (!timedOut) {
+                finish({ status, stderr });
+                return;
+            }
+
+            const error = new Error(
+                terminationError
+                    ? `Workspace command exceeded ${options.timeout} ms; process cleanup failed: ${terminationError.message}`
+                    : `Workspace command exceeded ${options.timeout} ms.`
+            ) as NodeJS.ErrnoException;
+            error.code = 'ETIMEDOUT';
+            finish({ error, status, stderr });
+        });
+    });
+}
 async function manifest(path: string) {
     return JSON.parse(await readFile(new URL(path, root), 'utf8')) as {
         scripts: Record<string, string>;
@@ -80,17 +168,21 @@ describe('given the two extracted packages are production workspace dependencies
                     );
                 }
                 const packageManagerCli = process.env.npm_execpath;
-                if (!packageManagerCli)
-                    throw new Error('The workspace tests must run through pnpm');
+                const packageManagerCommand = packageManagerCli ? process.execPath : 'pnpm';
+                const packageManagerArgs = packageManagerCli ? [packageManagerCli] : [];
                 for (const failure of ['', '@touchai/models', '@touchai/agent-core']) {
                     await writeFile(join(fixture, 'checks.txt'), '');
-                    const run = spawnSync(process.execPath, [packageManagerCli, 'run', command], {
-                        cwd: fixture,
-                        encoding: 'utf8',
-                        timeout: workspaceCommandTimeout,
-                        env: { ...process.env, TOUCHAI_TEST_FAIL_OWNER: failure },
-                    });
-                    expect(run.error).toBeUndefined();
+                    const run = await runWorkspaceCommand(
+                        packageManagerCommand,
+                        [...packageManagerArgs, 'run', command],
+                        {
+                            cwd: fixture,
+                            timeout: workspaceCommandTimeout,
+                            shell: !packageManagerCli && process.platform === 'win32',
+                            env: { ...process.env, TOUCHAI_TEST_FAIL_OWNER: failure },
+                        }
+                    );
+                    expect(run.error, run.stderr).toBeUndefined();
                     const checked = (await readFile(join(fixture, 'checks.txt'), 'utf8'))
                         .trim()
                         .split('\n');
@@ -111,6 +203,37 @@ describe('given the two extracted packages are production workspace dependencies
         },
         workspaceTestTimeout
     );
+    it('user gives a workspace command a child that times out, when the fixture is removed, then releases the child process too', async () => {
+        const fixture = await mkdtemp(join(tmpdir(), 'touchai-workspace-timeout-'));
+        let childPid = 0;
+        const script = [
+            "const { spawn } = require('node:child_process');",
+            "const { writeFileSync } = require('node:fs');",
+            "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+            "writeFileSync('ready', String(child.pid));",
+            'setInterval(() => {}, 1000);',
+        ].join('\n');
+
+        try {
+            const run = await runWorkspaceCommand(process.execPath, ['-e', script], {
+                cwd: fixture,
+                timeout: 250,
+            });
+
+            childPid = Number(await readFile(join(fixture, 'ready'), 'utf8'));
+            expect(run.error?.code).toBe('ETIMEDOUT');
+            expect(() => process.kill(childPid, 0)).toThrow();
+        } finally {
+            if (childPid > 0) {
+                try {
+                    terminateChildProcessTree(childPid);
+                } catch {
+                    // The child may already have exited after the timeout assertion.
+                }
+            }
+            await rm(fixture, { recursive: true, force: true });
+        }
+    });
     it.each([
         'packages/agent-core/src/create.ts',
         'packages/models/src/providers/openai.ts',

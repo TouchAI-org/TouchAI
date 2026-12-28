@@ -381,10 +381,12 @@ export const getUsageSummary = async (
                   .select({
                       outputTokens: sql<number>`coalesce(sum(case
                           when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
+                              and json_extract(${messageParts.data}, '$.usage.outputTokens') > 0
                           then json_extract(${messageParts.data}, '$.usage.outputTokens')
                           else 0 end), 0)`,
                       flowMs: sql<number>`coalesce(sum(case
                           when json_extract(${messageParts.data}, '$.timing.flowMs') > 0
+                              and json_extract(${messageParts.data}, '$.usage.outputTokens') > 0
                           then json_extract(${messageParts.data}, '$.timing.flowMs')
                           else 0 end), 0)`,
                   })

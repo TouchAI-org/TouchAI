@@ -175,6 +175,14 @@ describe('user reads the latency figures at the top of the usage page', () => {
                 '{"usage":{"outputTokens":100},"timing":{"flowMs":400,"durationMs":5000}}',
                 1
             );
+            INSERT INTO message_parts (message_id, type, content, data, sort_order)
+            VALUES (
+                1,
+                'llm_call',
+                '',
+                '{"usage":{"outputTokens":0},"timing":{"flowMs":400,"durationMs":5000}}',
+                2
+            );
         `);
 
         const { summary } = await getUsageDashboardSnapshot(WIDE, []);

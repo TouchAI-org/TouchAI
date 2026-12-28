@@ -2,53 +2,88 @@ import { expect, test } from '@playwright/test';
 
 test.setTimeout(90_000);
 
-test('user given a live Markdown answer, when new text arrives, then sees it fade into the complete answer', async ({
-    page,
-}) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.setViewportSize({ width: 464, height: 768 });
-    await page.goto(
-        '/iframe.html?id=views-searchview-conversation-layout--live-text&viewMode=story'
-    );
+for (const [story, initial, updated] of [
+    ['live-text', 'The answer is', 'The answer is ready'],
+    ['live-inline-code', 'read', 'ready'],
+] as const) {
+    test(`user given ${story}, when new text arrives, then sees one blur reveal`, async ({
+        page,
+    }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.setViewportSize({ width: 464, height: 768 });
+        await page.goto(
+            `/iframe.html?id=views-searchview-conversation-layout--${story}&viewMode=story`
+        );
+        const answer = page.getByTestId('live-markdown-answer');
+        await expect(answer).toHaveText(initial, { timeout: 30_000 });
+        await page.addStyleTag({
+            content:
+                '.text-node-stream-delta, .inline-code-stream-delta { animation-play-state: paused !important; }',
+        });
 
-    const answer = page.locator('.touchai-markdown').first();
-    await expect(answer).toHaveText('The answer is', { timeout: 30_000 });
-    await page.addStyleTag({
-        content: '.text-node-stream-delta { animation-play-state: paused !important; }',
-    });
+        await page.getByTestId('append-live-answer').click();
+        await expect(answer).toHaveText(updated, { timeout: 30_000 });
 
-    await page.getByTestId('append-live-answer').click();
-    await expect(answer).toHaveText('The answer is ready', { timeout: 30_000 });
-
-    const state = await answer
-        .locator('.text-node-stream-delta')
-        .last()
-        .evaluate((element) => {
+        const reveal = await answer.evaluate((element) => {
             const animation = element
-                .getAnimations()
+                .getAnimations({ subtree: true })
                 .find(
                     (candidate) => Number(candidate.effect?.getComputedTiming().duration ?? 0) > 0
                 );
             if (!animation) return null;
-
+            const target = (animation.effect as KeyframeEffect).target as Element;
             const duration = Number(animation.effect?.getComputedTiming().duration ?? 0);
             animation.pause();
             animation.currentTime = 0;
-            const startOpacity = Number.parseFloat(getComputedStyle(element).opacity);
+            const startOpacity = Number.parseFloat(getComputedStyle(target).opacity);
+            const startFilter = getComputedStyle(target).filter;
             animation.currentTime = duration / 2;
-            const middleOpacity = Number.parseFloat(getComputedStyle(element).opacity);
-            return { duration, startOpacity, middleOpacity };
+            const middleOpacity = Number.parseFloat(getComputedStyle(target).opacity);
+            animation.currentTime = (duration * 9) / 10;
+            const settledFilter = getComputedStyle(target).filter;
+            return { duration, startOpacity, middleOpacity, startFilter, settledFilter };
         });
 
-    expect(state).not.toBeNull();
-    expect(state!.duration).toBe(150);
-    expect(state!.startOpacity).toBe(0);
-    expect(state!.middleOpacity).toBeGreaterThan(0);
-    expect(state!.middleOpacity).toBeLessThan(1);
+        expect(reveal).not.toBeNull();
+        expect(reveal!.duration).toBe(150);
+        expect(reveal!.startOpacity).toBe(0);
+        expect(reveal!.middleOpacity).toBeGreaterThan(0);
+        expect(reveal!.middleOpacity).toBeLessThan(1);
+        expect(reveal!.startFilter).toBe('blur(1.5px)');
+        expect(reveal!.settledFilter).toBe('none');
 
-    await page.getByTestId('finish-live-answer').click();
-    await expect(answer).toHaveText('The answer is ready', { timeout: 30_000 });
-});
+        await page.getByTestId('finish-live-answer').click();
+        await expect(answer).toHaveText(updated, { timeout: 30_000 });
+    });
+
+    test(`user given ${story}, when enabling app reduced motion, then sees streamed text without blur`, async ({
+        page,
+    }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.setViewportSize({ width: 464, height: 768 });
+        await page.goto(
+            `/iframe.html?id=views-searchview-conversation-layout--${story}&viewMode=story`
+        );
+        await page.evaluate(() => document.documentElement.setAttribute('data-reduced-motion', ''));
+        const answer = page.getByTestId('live-markdown-answer');
+        await expect(answer).toHaveText(initial, { timeout: 30_000 });
+        await page.addStyleTag({
+            content:
+                '.text-node-stream-delta, .inline-code-stream-delta { animation-play-state: paused !important; }',
+        });
+        await page.getByTestId('append-live-answer').click();
+        await expect(answer).toHaveText(updated, { timeout: 30_000 });
+
+        const filters = await answer.evaluate((element) =>
+            element.getAnimations({ subtree: true }).flatMap((animation) => {
+                if (!(animation.effect instanceof KeyframeEffect)) return [];
+                return animation.effect.getKeyframes().map((frame) => frame.filter ?? 'none');
+            })
+        );
+        expect(filters.length).toBeGreaterThan(0);
+        expect(filters.every((filter) => filter === 'none')).toBe(true);
+    });
+}
 
 test('user sees streamed code settle without a layout jump', async ({ page }) => {
     await page.setViewportSize({ width: 464, height: 768 });

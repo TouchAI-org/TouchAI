@@ -1220,6 +1220,98 @@ describe('user follows streamed output', () => {
         expect(viewport.scrollTop).toBe(590);
     });
 
+    it('user reverses an accepted wheel scroll then records the new reading position', async () => {
+        const wrapper = mountScroller({ followOutput: false, preserveScrollPosition: true });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 400,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }));
+        viewport.scrollTop = 440;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
+        viewport.scrollTop = 400;
+        viewport.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+
+        expect(scroller.getState().userScrollRevision).toBe(2);
+        expect(viewport.scrollTop).toBe(400);
+    });
+
+    it.each(['End', 'ArrowDown', 'PageDown', ' ', 'toolbar'])(
+        'user uses %s at a resized live edge and resumes following without movement',
+        async (control) => {
+            const wrapper = mountScroller({ followOutput: true });
+            const viewport = viewportOf(wrapper);
+            const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+            setScrollMetrics(viewport, {
+                scrollTop: 600,
+                scrollHeight: 1_000,
+                clientHeight: 400,
+            });
+            stubScrollTo(viewport);
+            await settleLayout();
+
+            viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+            viewport.scrollTop = 500;
+            viewport.dispatchEvent(new Event('scroll'));
+            await settleLayout();
+            setScrollHeight(viewport, 900);
+            triggerResize();
+            await settleLayout();
+
+            const revisionBeforeReturn = scroller.getState().userScrollRevision;
+            if (control === 'toolbar') {
+                scroller.scrollBy(8);
+            } else {
+                viewport.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: control,
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                );
+            }
+            await settleLayout();
+
+            expect(scroller.getState().following).toBe(true);
+            expect(scroller.getState().userScrollRevision).toBe(revisionBeforeReturn + 1);
+        }
+    );
+
+    it('user given paused output, when pressing Shift+Space, then keeps output paused', async () => {
+        const wrapper = mountScroller({ followOutput: false });
+        const viewport = viewportOf(wrapper);
+        const scroller = wrapper.vm as unknown as MessageScrollerHandle;
+        setScrollMetrics(viewport, {
+            scrollTop: 600,
+            scrollHeight: 1_000,
+            clientHeight: 400,
+        });
+        await settleLayout();
+        const revisionBeforeKey = scroller.getState().userScrollRevision;
+
+        viewport.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: ' ',
+                shiftKey: true,
+                bubbles: true,
+                cancelable: true,
+            })
+        );
+        await settleLayout();
+
+        expect(scroller.getState().following).toBe(false);
+        expect(scroller.getState().userScrollRevision).toBe(revisionBeforeKey);
+    });
+
     it('user keeps their reading position when streamed output resizes after the wheel gesture settles', async () => {
         const wrapper = mountScroller({ followOutput: true, preserveScrollPosition: true });
         const viewport = viewportOf(wrapper);

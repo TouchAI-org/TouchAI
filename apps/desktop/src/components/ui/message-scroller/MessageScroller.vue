@@ -527,11 +527,17 @@
         clearWheelScrollAnchor();
         interruptProgrammaticScroll();
         const previousScrollTop = element.scrollTop;
+        const wasAtEnd = readState().atEnd;
         element.scrollTop += deltaY;
         const moved = element.scrollTop !== previousScrollTop;
         if (moved) {
             userScrollRevision += 1;
             if (element.scrollTop < previousScrollTop) setFollowing(false);
+        } else if (deltaY > 0 && wasAtEnd) {
+            // A downward toolbar action can be a deliberate return to the live
+            // edge even when the browser has no pixels left to move.
+            userScrollRevision += 1;
+            setFollowing(true);
         }
         lastObservedScrollTop = element.scrollTop;
         scheduleMeasure(deltaY > 0);
@@ -629,11 +635,13 @@
             // compensation can arrive after each resize notification.
             wheelScrollPending = false;
             wheelScrollRequestedMove = false;
+            wheelScrollStartTop = element.scrollTop;
             scrollIntentUntil = 0;
         } else if (wheelScrollTarget !== null && wheelScrollPending && positionChanged) {
             // The first native scroll event records the browser's actual
             // destination before any later virtualizer adjustment.
             if (!layoutChanged) wheelScrollTarget = element.scrollTop;
+            wheelScrollStartTop = element.scrollTop;
             wheelScrollPending = false;
             wheelScrollRequestedMove = false;
         } else if (positionChanged && hasScrollIntent && wheelScrollTarget === null) {
@@ -754,7 +762,8 @@
             event.key === 'Home' ||
             (event.key === ' ' && event.shiftKey)
                 ? -1
-                : ['ArrowDown', 'PageDown', 'End', ' '].includes(event.key)
+                : ['ArrowDown', 'PageDown', 'End'].includes(event.key) ||
+                    (event.key === ' ' && !event.shiftKey)
                   ? 1
                   : 0;
         if (nestedScrollportOwns(event.target, direction)) return;
@@ -775,11 +784,16 @@
         }
         if (event.key === 'End') {
             event.preventDefault();
-            if (!readState().atEnd) userScrollRevision += 1;
+            userScrollRevision += 1;
             scrollToEnd('auto');
             return;
         }
-        if (['ArrowDown', 'PageDown', ' '].includes(event.key) && readState().atEnd) {
+        if (
+            (['ArrowDown', 'PageDown'].includes(event.key) ||
+                (event.key === ' ' && !event.shiftKey)) &&
+            readState().atEnd
+        ) {
+            userScrollRevision += 1;
             setFollowing(true);
         }
     }

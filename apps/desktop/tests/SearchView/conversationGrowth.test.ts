@@ -213,6 +213,28 @@ async function startAutomaticReading({ deferSmooth = false, reducedMotion = fals
 }
 
 describe('given a conversation growing from the compact search bar', () => {
+    it('user submits a new prompt after pausing output and follows the new turn', async () => {
+        const { panel, viewport, scrollRequests } = await startAutomaticReading();
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        viewport.scrollTop = 680;
+        viewport.dispatchEvent(new Event('scroll'));
+        await flushPromises();
+
+        const messages = turn('first', true, true);
+        messages.push({
+            id: 'follow-up',
+            role: 'user',
+            content: 'Continue',
+            parts: [],
+            timestamp: 3,
+        });
+        await panel.setProps({ messages });
+        await flushPromises();
+
+        expect(scrollRequests.at(-1)).toEqual({ top: 800, behavior: 'auto' });
+        expect(viewport.scrollTop).toBe(800);
+    });
+
     it('user keeps their reading position when a transient viewport growth clamps the stream', async () => {
         const { panel, scroller, viewport } = await startAutomaticReading();
         const contentHeight = 1_200;

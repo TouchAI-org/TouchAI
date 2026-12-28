@@ -27,6 +27,65 @@ afterEach(() => {
 
 describe('user reads a streamed Markdown answer', () => {
     it.each([
+        ['four leading spaces', '    print hello'],
+        ['five leading spaces', '     print hello'],
+        ['a leading tab', '\tprint hello'],
+        ['a tab after spaces', '  \tprint hello'],
+    ])(
+        'user given indented code with %s while streaming, when the snapshot arrives, then keeps code formatting',
+        async (_indent, content) => {
+            vi.useFakeTimers();
+            const wrapper = mount(MarkdownContent, {
+                props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+            });
+
+            try {
+                await wrapper.setProps({ content });
+                await vi.advanceTimersByTimeAsync(100);
+
+                const code = wrapper.get('.touchai-markdown').get('pre');
+                expect(code.text()).toContain('print hello');
+            } finally {
+                wrapper.unmount();
+            }
+        }
+    );
+
+    it('user given streamed prose, when a snapshot arrives, then reads the current paragraph', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+
+        try {
+            await wrapper.setProps({ content: 'A streamed answer' });
+            await vi.advanceTimersByTimeAsync(100);
+
+            const answer = wrapper.get('.touchai-markdown');
+            expect(answer.text()).toBe('A streamed answer');
+            expect(answer.get('p').text()).toBe('A streamed answer');
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it('user given a streamed heading, when its snapshot arrives, then sees a heading element', async () => {
+        vi.useFakeTimers();
+        const wrapper = mount(MarkdownContent, {
+            props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
+        });
+
+        try {
+            await wrapper.setProps({ content: '# Title' });
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(wrapper.get('.touchai-markdown').get('h1').text()).toBe('Title');
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
+    it.each([
         ['1. First\n2. Second', 'ol li', ['First', 'Second']],
         ['1) First\n2) Second', 'ol li', ['First', 'Second']],
     ])(

@@ -1047,6 +1047,13 @@
             .reverse()
             .find((message) => message.role === 'user' && !previousIds.has(message.id));
 
+        if (latestAppendedUserMessage && !latestAppendedUserMessage.pendingDelivery) {
+            // A manual pause belongs to the turn that was being read. A new
+            // submitted prompt starts a fresh turn and should reveal its output.
+            userPausedOutput.value = false;
+            automaticReadingKey.value = undefined;
+        }
+
         await nextTick();
 
         if (followsOutput.value) {

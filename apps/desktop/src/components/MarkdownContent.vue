@@ -347,7 +347,9 @@
             markdownStreamActive.value &&
             !privacyMarkdown.value.hasAnnotations &&
             !markdownParseInput.value.final &&
-            !/^(?: {0,3}\d+[.)](?:\s|$))/mu.test(markdownParseInput.value.content) &&
+            !/^(?: {0,3}\d+[.)](?:[ \t]|$)|(?: {4,}| {0,3}\t))/mu.test(
+                markdownParseInput.value.content
+            ) &&
             !/[\\`*_~#$[\]!|{}<>=+\-&^:]/u.test(markdownParseInput.value.content)
     );
 

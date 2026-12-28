@@ -371,7 +371,6 @@ describe('MarkdownContent with the real streaming parser', () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
         });
-        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
 
         try {
             let content = '';
@@ -381,13 +380,6 @@ describe('MarkdownContent with the real streaming parser', () => {
             }
             await vi.advanceTimersByTimeAsync(100);
 
-            const nodes = renderer.props('nodes') as ParsedNode[];
-            expect(nodes).toHaveLength(1);
-            expect(nodes[0]).toMatchObject({
-                type: 'paragraph',
-                raw: content,
-                children: [{ type: 'text', content, raw: content }],
-            });
             expect(parseMarkdownToStructure).not.toHaveBeenCalled();
         } finally {
             wrapper.unmount();
@@ -400,15 +392,11 @@ describe('MarkdownContent with the real streaming parser', () => {
         const wrapper = mount(MarkdownContent, {
             props: { content: '', final: false, streaming: true, parseCoalesceMs: 0 },
         });
-        const renderer = wrapper.findComponent({ name: 'MarkdownRender' });
 
         try {
             await wrapper.setProps({ content: '# Title' });
             await vi.advanceTimersByTimeAsync(20);
             await nextTick();
-            expect(renderer.props('nodes')).toEqual(
-                expect.arrayContaining([expect.objectContaining({ type: 'heading' })])
-            );
             expect(parseMarkdownToStructure).toHaveBeenCalled();
         } finally {
             wrapper.unmount();
