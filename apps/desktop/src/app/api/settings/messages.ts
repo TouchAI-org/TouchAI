@@ -39,10 +39,6 @@ export function notReadyMessage(): string {
     return tt('设置尚未就绪。');
 }
 
-export function unconfirmedMessage(): string {
-    return tt('设置结果未确认，请重新查看设置后再重试。');
-}
-
 export function mutationFailedMessage(): string {
     return tt('设置修改失败。');
 }

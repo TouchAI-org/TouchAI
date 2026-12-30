@@ -85,8 +85,6 @@ export const zhToEnTextMap = {
     注意: 'Note',
     '设置修改失败。': 'Setting update failed.',
     '设置尚未就绪。': 'Settings are not ready yet.',
-    '设置结果未确认，请重新查看设置后再重试。':
-        'The setting result is unconfirmed. Re-check settings before retrying.',
     '设置已保存，但同步到其他窗口失败。':
         'The setting was saved, but syncing to other windows failed.',
     'TouchAI - 快捷键注册失败': 'TouchAI - Shortcut registration failed',

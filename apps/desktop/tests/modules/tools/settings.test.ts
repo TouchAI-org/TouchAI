@@ -65,7 +65,8 @@ describe('given settings effects use the single authoritative preference mutatio
                     { iteration: 0, requestApproval: async () => true }
                 );
                 expect(outcome).toMatchObject({ isError: true, sideEffect: 'unknown' });
-                expect(outcome.result).toContain('设置结果未确认');
+                expect(outcome.result).toContain('设置修改失败。');
+                expect(outcome.result).not.toContain('设置结果未确认');
             } finally {
                 tools.dispose();
             }

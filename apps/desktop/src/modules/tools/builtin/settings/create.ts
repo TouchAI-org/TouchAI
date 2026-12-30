@@ -139,7 +139,7 @@ export function createSettingTools(input: {
                 };
             }
             if (result.status === 'unknown' || result.status === 'recovery-required') {
-                const message = tt('设置结果未确认，请重新查看设置后再重试。');
+                const message = tt('设置修改失败。');
                 return {
                     result: [formatSingleUpdate(request.key, request.value), message].join('\n'),
                     isError: true,
@@ -156,7 +156,7 @@ export function createSettingTools(input: {
             }
         } catch (error) {
             input.warn?.('[SettingTool] Failed to update setting', error);
-            const message = tt('设置结果未确认，请重新查看设置后再重试。');
+            const message = tt('设置修改失败。');
             return {
                 result: [formatSingleUpdate(request.key, request.value), message].join('\n'),
                 isError: true,

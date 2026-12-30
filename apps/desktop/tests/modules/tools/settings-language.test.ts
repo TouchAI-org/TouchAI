@@ -210,10 +210,9 @@ describe('given assistant settings commands use the real main writer and unified
         await expect(task.completion).rejects.toMatchObject({ code: 'SIDE_EFFECT_UNCERTAIN' });
         expect(callResult(task.taskId)).toMatchObject({
             isError: true,
-            result: expect.stringContaining(
-                'The setting result is unconfirmed. Re-check settings before retrying.'
-            ),
+            result: expect.stringContaining('Setting update failed.'),
         });
+        expect(callResult(task.taskId).result).not.toContain('unconfirmed');
         expect(callResult(task.taskId).result).not.toMatch(/private-storage-marker|owner details/);
         expect(network.requests).toHaveLength(1);
         expect(fixture.window.settings.getSnapshot().startMinimized).toBe(true);
