@@ -16,7 +16,8 @@ function youtubeWatchPage({ selected = false, menuLabel = null, menuTag = 'butto
         tag: menuTag,
         attrs: {
             role: menuTag === 'tp-yt-paper-item' ? 'option' : 'menuitemcheckbox',
-            'aria-label': menuLabel ?? `Watch later, Private, ${selected ? 'Selected' : 'Not selected'}`,
+            'aria-label':
+                menuLabel ?? `Watch later, Private, ${selected ? 'Selected' : 'Not selected'}`,
             ...(menuLabel ? {} : { 'aria-checked': selected ? 'true' : 'false' }),
         },
         text: 'Watch later',
@@ -166,6 +167,30 @@ describe('given a signed-in YouTube video with Watch Later unselected', () => {
             world.sends.filter((request) => request.method === 'capture').length,
             1,
             'the confirmed Watch Later state completes the save once'
+        );
+    });
+
+    it('user gets one confirmation after the save control returns during menu verification', async () => {
+        const { world, doc, page } = await setup();
+
+        await world.clickIn(doc, page.save);
+        await world.clickIn(doc, page.watchLater);
+        page.watchLater.setAttribute('aria-checked', 'true');
+        page.watchLater.setAttribute('aria-label', 'Watch later, Private, Selected');
+        page.watchLater.detach();
+        page.save.detach();
+
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        page.root.append(page.save);
+        await new Promise((resolve) => setTimeout(resolve, 180));
+
+        const confirmed = world.messages.map(({ message }) => message);
+        assert.equal(confirmed.length, 1);
+        assert.equal(confirmed[0].objectId, 'jNQXAC9IVRw');
+        assert.equal(
+            world.sends.filter((request) => request.method === 'capture').length,
+            1,
+            'the recovered save control lets verification finish once'
         );
     });
 

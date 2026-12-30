@@ -8,7 +8,8 @@
     const VIDEO_ID = /^[\w-]{6,32}$/u;
     const SAVE_LABEL = /save to playlist|save video to playlist|保存到播放列表|添加到播放列表/iu;
     const WATCH_LATER_LABEL = /watch later|稍后观看|稍後觀看/iu;
-    const ADD_WATCH_LATER_LABEL = /save to watch later|add to watch later|保存到稍后观看|添加到稍后观看/iu;
+    const ADD_WATCH_LATER_LABEL =
+        /save to watch later|add to watch later|保存到稍后观看|添加到稍后观看/iu;
     const REMOVE_WATCH_LATER_LABEL =
         /remove from watch later|remove watch later|saved to watch later|已从稍后观看移除|已保存到稍后观看/iu;
     const SELECTED_LABEL = /\bselected\b|已选中|已選中|已选择|已選擇/iu;
@@ -131,6 +132,7 @@
         if (candidate.verificationScheduled) return;
         candidate.verificationScheduled = true;
         window.setTimeout(() => {
+            candidate.verificationScheduled = false;
             if (pending !== candidate) return;
 
             if (watchLaterControl()) {
@@ -139,12 +141,19 @@
             }
 
             const save = saveControl();
-            if (!save || typeof save.click !== 'function') return;
+            if (!save || typeof save.click !== 'function') {
+                scheduleMenuVerification(candidate);
+                return;
+            }
             save.click();
             window.setTimeout(() => {
                 if (pending !== candidate) return;
                 confirmPending();
-                if (pending !== candidate && typeof save.click === 'function') save.click();
+                if (pending !== candidate) {
+                    if (typeof save.click === 'function') save.click();
+                    return;
+                }
+                scheduleMenuVerification(candidate);
             }, VERIFY_SETTLE_MS);
         }, VERIFY_DELAY_MS);
     }
