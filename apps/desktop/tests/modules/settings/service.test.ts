@@ -266,6 +266,8 @@ describe('user changes a setting through the single owner', () => {
         });
 
         it('user still gets other native settings reconciled when the saved shortcut is occupied', async () => {
+            storage.values.set('search_window_size_preset', 'large');
+            storage.values.set('language', 'en-US');
             const effects = createEffects();
             vi.mocked(effects.registerGlobalShortcut).mockRejectedValue(
                 new Error('already registered')
@@ -274,8 +276,93 @@ describe('user changes a setting through the single owner', () => {
             await owner.initialize();
 
             expect(effects.registerGlobalShortcut).toHaveBeenCalledWith('Alt+Space');
-            expect(effects.setSearchWindowDefaults).toHaveBeenCalledTimes(1);
-            expect(effects.applyLanguage).toHaveBeenCalled();
+            expect(effects.setSearchWindowDefaults).toHaveBeenCalledWith({
+                width: 938,
+                height: 72,
+            });
+            expect(effects.applyLanguage).toHaveBeenCalledWith('en-US');
+        });
+    });
+
+    describe('given a shortcut change leaves native state uncertain', () => {
+        it('user keeps shortcut recovery pending after an ambiguous shortcut save without blocking other settings', async () => {
+            let activeShortcut: string | null = null;
+            let shortcutAvailable = true;
+            const registeredShortcuts: string[] = [];
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockImplementation(async (shortcut) => {
+                registeredShortcuts.push(shortcut);
+                if (shortcut === 'Alt+Space' && !shortcutAvailable) {
+                    throw new Error('already registered');
+                }
+                activeShortcut = shortcut;
+            });
+            const owner = createOwner(effects);
+            await owner.initialize();
+            expect(activeShortcut).toBe('Alt+Space');
+            registeredShortcuts.length = 0;
+
+            storage.failNextSet = true;
+            storage.readBackThrows = true;
+            const unknown = await owner.mutate('global_shortcut', 'Ctrl+Space');
+            expect(unknown.status).toBe('unknown');
+            storage.readBackThrows = false;
+            expect(activeShortcut).toBe('Ctrl+Space');
+            expect(owner.getSnapshot().globalShortcut).toBe('Alt+Space');
+            expect(storage.values.get('global_shortcut')).toBe('Alt+Space');
+
+            shortcutAvailable = false;
+            const unrelated = await owner.mutate('start_minimized', false);
+            expect(unrelated.status).toBe('committed');
+            expect(storage.values.get('start_minimized')).toBe('false');
+            expect(registeredShortcuts).toContain('Alt+Space');
+            expect(activeShortcut).toBe('Ctrl+Space');
+
+            registeredShortcuts.length = 0;
+            shortcutAvailable = true;
+            const recovered = await owner.mutate('start_minimized', true);
+            expect(recovered.status).toBe('committed');
+            expect(registeredShortcuts).toContain('Alt+Space');
+            expect(activeShortcut).toBe('Alt+Space');
+        });
+
+        it('user recovers the previous shortcut after a failed replacement rollback without blocking other settings', async () => {
+            let activeShortcut: string | null = null;
+            let restoreAvailable = true;
+            let replacementRuns = 0;
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockImplementation(async (shortcut) => {
+                if (shortcut === 'Ctrl+Space') {
+                    replacementRuns += 1;
+                    activeShortcut = null;
+                    restoreAvailable = false;
+                    throw new Error(
+                        'already registered; failed to restore previous shortcut: occupied'
+                    );
+                }
+                if (shortcut === 'Alt+Space' && !restoreAvailable) {
+                    throw new Error('already registered');
+                }
+                activeShortcut = shortcut;
+            });
+            const owner = createOwner(effects);
+            await owner.initialize();
+            expect(activeShortcut).toBe('Alt+Space');
+
+            const rejected = await owner.mutate('global_shortcut', 'Ctrl+Space');
+            expect(rejected.status).toBe('rejected');
+            expect(activeShortcut).toBeNull();
+            expect(storage.values.get('global_shortcut')).toBe('Alt+Space');
+
+            const unrelated = await owner.mutate('start_minimized', false);
+            expect(unrelated.status).toBe('committed');
+            expect(activeShortcut).toBeNull();
+
+            restoreAvailable = true;
+            const recovered = await owner.mutate('start_minimized', true);
+            expect(recovered.status).toBe('committed');
+            expect(activeShortcut).toBe('Alt+Space');
+            expect(replacementRuns).toBe(1);
         });
     });
 

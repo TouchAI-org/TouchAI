@@ -138,6 +138,7 @@ export class SettingsService {
     private ready = false;
     private disposed = false;
     private osDirty = false;
+    private shortcutDirty = false;
     private lifecycle = 0;
 
     private initializing: Promise<void> | null = null;
@@ -447,6 +448,7 @@ export class SettingsService {
         this.ready = false;
         this.lifecycle += 1;
         this.osDirty = false;
+        this.shortcutDirty = false;
 
         if (this.role === 'owner' && this.hostEpoch) {
             // Best-effort: tell clients the owner is gone so their requests fail fast.
@@ -581,11 +583,7 @@ export class SettingsService {
             failures.push(error);
         }
 
-        try {
-            await this.effects.registerGlobalShortcut(this.committed.globalShortcut);
-        } catch (error) {
-            this.diagnostics.warn('[SettingsService] Failed to reconcile global shortcut:', error);
-        }
+        await this.reconcileGlobalShortcutSafe();
 
         try {
             await this.effects.setSearchWindowDefaults(this.committed.searchWindowDefaultSize);
@@ -604,6 +602,16 @@ export class SettingsService {
         }
     }
 
+    private async reconcileGlobalShortcutSafe(): Promise<void> {
+        try {
+            await this.effects.registerGlobalShortcut(this.committed.globalShortcut);
+            this.shortcutDirty = false;
+        } catch (error) {
+            this.shortcutDirty = true;
+            this.diagnostics.warn('[SettingsService] Failed to reconcile global shortcut:', error);
+        }
+    }
+
     private async reconcileNativeFromPersistedSafe(): Promise<void> {
         try {
             await this.reconcileNativeFromPersisted();
@@ -617,10 +625,14 @@ export class SettingsService {
 
     /**
      * Recover from a native/DB ambiguity: reload the authoritative database state first,
-     * then reapply native settings. The OS-dirty flag clears only when both succeed.
+     * then reapply native settings. Shortcut recovery stays pending independently so an
+     * occupied shortcut never blocks unrelated setting writes.
      */
     private async ensureReconciled(): Promise<boolean> {
         if (!this.osDirty) {
+            if (this.shortcutDirty) {
+                await this.reconcileGlobalShortcutSafe();
+            }
             return true;
         }
         try {
@@ -891,6 +903,7 @@ export class SettingsService {
                     ? error.message
                     : this.messages.mutationFailedMessage();
             if (key === 'global_shortcut') {
+                this.shortcutDirty = true;
                 return {
                     status: 'rejected',
                     key,
@@ -952,6 +965,9 @@ export class SettingsService {
         if (ambiguous) {
             // Neither the ack nor a read confirms the outcome: never assume either way.
             this.osDirty = true;
+            if (key === 'global_shortcut') {
+                this.shortcutDirty = true;
+            }
             return {
                 status: 'unknown',
                 key,
@@ -970,7 +986,14 @@ export class SettingsService {
                     '[SettingsService] Failed to revert native effect:',
                     revertError
                 );
-                this.osDirty = true;
+                if (key === 'global_shortcut') {
+                    this.shortcutDirty = true;
+                } else {
+                    this.osDirty = true;
+                }
+            }
+            if (restored && key === 'global_shortcut') {
+                this.shortcutDirty = false;
             }
             return restored
                 ? {
@@ -999,6 +1022,9 @@ export class SettingsService {
         }
 
         definition.apply(this.committed, parsed);
+        if (key === 'global_shortcut') {
+            this.shortcutDirty = false;
+        }
         try {
             this.applyPostCommitSideEffect(key, parsed);
         } catch (error) {
