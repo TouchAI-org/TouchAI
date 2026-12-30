@@ -24,7 +24,6 @@ export interface SettingsMessages {
     notReadyMessage(): string;
     replyErrorMessage(code: string): string;
     syncWarningMessage(): string;
-    unconfirmedMessage(): string;
 }
 
 export interface SettingsServiceOptions {

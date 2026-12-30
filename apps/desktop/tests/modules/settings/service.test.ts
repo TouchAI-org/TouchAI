@@ -204,6 +204,81 @@ describe('user changes a setting through the single owner', () => {
         expect(storage.values.get('global_shortcut')).toBe('Alt+Space');
     });
 
+    describe('given the saved global shortcut is already occupied at startup', () => {
+        it('user can replace it with a free shortcut', async () => {
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockImplementation(
+                async (shortcut: string) => {
+                    if (shortcut === 'Alt+Space') {
+                        throw new Error('already registered');
+                    }
+                }
+            );
+            const owner = createOwner(effects);
+            await owner.initialize();
+            storage.setCalls.length = 0;
+
+            const result = await owner.mutate('global_shortcut', 'Ctrl+Space');
+
+            expect(result.status).toBe('committed');
+            expect(owner.getSnapshot().globalShortcut).toBe('Ctrl+Space');
+            expect(storage.values.get('global_shortcut')).toBe('Ctrl+Space');
+            expect(vi.mocked(effects.registerGlobalShortcut)).toHaveBeenLastCalledWith(
+                'Ctrl+Space'
+            );
+        });
+
+        it('user sees the conflict when the replacement shortcut is also occupied', async () => {
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockImplementation(
+                async (shortcut: string) => {
+                    if (shortcut === 'Alt+Space' || shortcut === 'Ctrl+Shift+Space') {
+                        throw new Error('already registered');
+                    }
+                }
+            );
+            const owner = createOwner(effects);
+            await owner.initialize();
+            storage.setCalls.length = 0;
+
+            const result = await owner.mutate('global_shortcut', 'Ctrl+Shift+Space');
+
+            expect(result.status).toBe('rejected');
+            expect(result.status === 'rejected' ? result.message : '').toBe(
+                '快捷键 Ctrl+Shift+Space 已被其他应用占用。'
+            );
+            expect(owner.getSnapshot().globalShortcut).toBe('Alt+Space');
+            expect(storage.values.get('global_shortcut')).toBe('Alt+Space');
+        });
+
+        it('user can still change another setting while the shortcut is occupied', async () => {
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockRejectedValue(
+                new Error('already registered')
+            );
+            const owner = createOwner(effects);
+            await owner.initialize();
+
+            const result = await owner.mutate('start_minimized', false);
+
+            expect(result.status).toBe('committed');
+            expect(storage.values.get('start_minimized')).toBe('false');
+        });
+
+        it('user still gets other native settings reconciled when the saved shortcut is occupied', async () => {
+            const effects = createEffects();
+            vi.mocked(effects.registerGlobalShortcut).mockRejectedValue(
+                new Error('already registered')
+            );
+            const owner = createOwner(effects);
+            await owner.initialize();
+
+            expect(effects.registerGlobalShortcut).toHaveBeenCalledWith('Alt+Space');
+            expect(effects.setSearchWindowDefaults).toHaveBeenCalledTimes(1);
+            expect(effects.applyLanguage).toHaveBeenCalled();
+        });
+    });
+
     it('user sees the previous value restored when persistence fails and the readback confirms a different value', async () => {
         const effects = createEffects();
         const owner = createOwner(effects);
@@ -470,6 +545,7 @@ describe('user changes a setting through the single owner', () => {
         const result = await window.mutate('output_scroll_behavior', 'stay_position');
 
         expect(result.status).toBe('unknown');
+        expect(result.status === 'unknown' ? result.message : '').toBe('设置修改失败。');
         const mutateRequests = bus.sent.filter(
             (record) => record.message.kind === 'mutate-request'
         );
@@ -515,6 +591,7 @@ describe('user changes a setting through the single owner', () => {
         bus.dropNotices = false;
 
         expect(result.status).toBe('unknown');
+        expect(result.status === 'unknown' ? result.message : '').toBe('设置修改失败。');
         // The write did happen, but a lost reply means the client cannot know that.
         expect(storage.values.get('output_scroll_behavior')).toBe('stay_position');
         expect(
@@ -570,7 +647,7 @@ describe('user changes a setting through the single owner', () => {
         expect(replies.some((reply) => reply.requestId === 'req-dup' && !reply.ok)).toBe(true);
     });
 
-    it('user is blocked as recovery-required after an unconfirmed write, then recovers', async () => {
+    it('user is blocked from other changes after an ambiguous save, then recovers', async () => {
         const effects = createEffects();
         const owner = createOwner(effects);
         await owner.initialize();
@@ -579,10 +656,14 @@ describe('user changes a setting through the single owner', () => {
         storage.readBackThrows = true;
         const unconfirmed = await owner.mutate('start_on_boot', true);
         expect(unconfirmed.status).toBe('unknown');
+        expect(unconfirmed.status === 'unknown' ? unconfirmed.message : '').toBe('设置修改失败。');
 
         // Still cannot confirm the database, so the next change is refused rather than applied.
         const blocked = await owner.mutate('start_minimized', false);
         expect(blocked.status).toBe('recovery-required');
+        expect(blocked.status === 'recovery-required' ? blocked.message : '').toBe(
+            '设置修改失败。'
+        );
 
         storage.readBackThrows = false;
         const recovered = await owner.mutate('start_minimized', false);

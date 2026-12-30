@@ -381,7 +381,7 @@ export class SettingsService {
                         status: 'unknown',
                         key,
                         code: SettingsErrorCode.Timeout,
-                        message: this.messages.unconfirmedMessage(),
+                        message: this.messages.mutationFailedMessage(),
                     };
                 }
                 if (error.code === SettingsErrorCode.StaleEpoch) {
@@ -390,7 +390,7 @@ export class SettingsService {
                         status: 'unknown',
                         key,
                         code: SettingsErrorCode.StaleEpoch,
-                        message: this.messages.unconfirmedMessage(),
+                        message: this.messages.mutationFailedMessage(),
                     };
                 }
             }
@@ -417,7 +417,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: SettingsErrorCode.TransportFailed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -432,7 +432,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: reply.code as SettingsErrorCodeValue,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -568,15 +568,40 @@ export class SettingsService {
         }
     }
 
-    /** Reconcile native/OS state from persisted settings; throws on any failure. */
+    /** Reconcile native/OS state from persisted settings; shortcut occupancy is non-blocking. */
     private async reconcileNativeFromPersisted(): Promise<void> {
-        const enabled = await this.effects.isAutostartEnabled();
-        if (enabled !== this.committed.startOnBoot) {
-            await this.effects.setAutostart(this.committed.startOnBoot);
+        const failures: unknown[] = [];
+
+        try {
+            const enabled = await this.effects.isAutostartEnabled();
+            if (enabled !== this.committed.startOnBoot) {
+                await this.effects.setAutostart(this.committed.startOnBoot);
+            }
+        } catch (error) {
+            failures.push(error);
         }
-        await this.effects.registerGlobalShortcut(this.committed.globalShortcut);
-        await this.effects.setSearchWindowDefaults(this.committed.searchWindowDefaultSize);
-        this.effects.applyLanguage(this.committed.language);
+
+        try {
+            await this.effects.registerGlobalShortcut(this.committed.globalShortcut);
+        } catch (error) {
+            this.diagnostics.warn('[SettingsService] Failed to reconcile global shortcut:', error);
+        }
+
+        try {
+            await this.effects.setSearchWindowDefaults(this.committed.searchWindowDefaultSize);
+        } catch (error) {
+            failures.push(error);
+        }
+
+        try {
+            this.effects.applyLanguage(this.committed.language);
+        } catch (error) {
+            failures.push(error);
+        }
+
+        if (failures.length > 0) {
+            throw failures[0];
+        }
     }
 
     private async reconcileNativeFromPersistedSafe(): Promise<void> {
@@ -802,7 +827,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: SettingsErrorCode.OwnerDisposed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -811,7 +836,7 @@ export class SettingsService {
                 status: 'recovery-required',
                 key,
                 code: SettingsErrorCode.CompensationFailed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -861,21 +886,29 @@ export class SettingsService {
         try {
             await this.applyNativeEffect(key, parsed);
         } catch (error) {
+            const message =
+                error instanceof SettingsServiceError
+                    ? error.message
+                    : this.messages.mutationFailedMessage();
+            if (key === 'global_shortcut') {
+                return {
+                    status: 'rejected',
+                    key,
+                    code: SettingsErrorCode.NativeFailed,
+                    message,
+                };
+            }
             // The native action may have partially applied; reconcile instead of assuming
             // it did not. Only report "rejected" when the OS is confirmed back on the
             // committed value; otherwise the outcome is unresolved.
             this.osDirty = true;
             const reconciled = await this.ensureReconciled();
-            const message =
-                error instanceof SettingsServiceError
-                    ? error.message
-                    : this.messages.mutationFailedMessage();
             if (!reconciled) {
                 return {
                     status: 'recovery-required',
                     key,
                     code: SettingsErrorCode.NativeFailed,
-                    message: this.messages.unconfirmedMessage(),
+                    message: this.messages.mutationFailedMessage(),
                 };
             }
             return { status: 'rejected', key, code: SettingsErrorCode.NativeFailed, message };
@@ -889,7 +922,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: SettingsErrorCode.OwnerDisposed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -923,7 +956,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: SettingsErrorCode.PersistenceFailed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -950,7 +983,7 @@ export class SettingsService {
                       status: 'recovery-required',
                       key,
                       code: SettingsErrorCode.CompensationFailed,
-                      message: this.messages.unconfirmedMessage(),
+                      message: this.messages.mutationFailedMessage(),
                   };
         }
 
@@ -961,7 +994,7 @@ export class SettingsService {
                 status: 'unknown',
                 key,
                 code: SettingsErrorCode.OwnerDisposed,
-                message: this.messages.unconfirmedMessage(),
+                message: this.messages.mutationFailedMessage(),
             };
         }
 
@@ -1158,7 +1191,7 @@ export class SettingsService {
             // An answer from a superseded owner epoch must never settle this request.
             return new SettingsServiceError(
                 SettingsErrorCode.StaleEpoch,
-                this.messages.unconfirmedMessage()
+                this.messages.mutationFailedMessage()
             );
         }
         if (
@@ -1170,7 +1203,7 @@ export class SettingsService {
             // snapshot may adopt a new epoch (owner restart).
             return new SettingsServiceError(
                 SettingsErrorCode.StaleEpoch,
-                this.messages.unconfirmedMessage()
+                this.messages.mutationFailedMessage()
             );
         }
         if (entry.kind === 'snapshot' && !reply.snapshot) {
@@ -1326,7 +1359,7 @@ export class SettingsService {
                 reject(
                     new SettingsServiceError(
                         SettingsErrorCode.Timeout,
-                        this.messages.unconfirmedMessage()
+                        this.messages.mutationFailedMessage()
                     )
                 );
             }, this.requestTimeoutMs);
