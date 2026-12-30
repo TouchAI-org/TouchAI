@@ -81,7 +81,12 @@ async function setup({ enabled = true, saved = true } = {}) {
     return { world, doc };
 }
 
-async function setupYouTube() {
+async function setupYouTube({
+    menuOpen = true,
+    marker = null,
+    menuLabel = 'Watch later, Private, Selected',
+    menuTag = 'button',
+} = {}) {
     const world = createWorld();
     world.grant('youtube');
     world.store(CONFIG_KEY, { enabled: true, excludedSites: [] });
@@ -92,15 +97,21 @@ async function setupYouTube() {
                 tag: 'ytd-watch-metadata',
                 children: [node({ tag: 'h1', text: 'Me at the zoo' })],
             }),
-            node({
-                tag: 'button',
-                attrs: {
-                    role: 'menuitemcheckbox',
-                    'aria-label': 'Watch later, Private, Selected',
-                    'aria-checked': 'true',
-                },
-                text: 'Watch later',
-            }),
+            ...(menuOpen
+                ? [
+                      node({
+                          tag: menuTag,
+                          attrs: {
+                              role: menuTag === 'tp-yt-paper-item' ? 'option' : 'menuitemcheckbox',
+                              'aria-label': menuLabel,
+                              ...(menuLabel === 'Watch later, Private, Selected'
+                                  ? { 'aria-checked': 'true' }
+                                  : {}),
+                          },
+                          text: 'Watch later',
+                      }),
+                  ]
+                : []),
         ],
     });
     const { doc } = world.openTab({
@@ -108,6 +119,12 @@ async function setupYouTube() {
         root,
         title: 'Me at the zoo - YouTube',
     });
+    if (marker) {
+        doc.window.sessionStorage.setItem(
+            'touchai:youtube:watch-later-confirmed',
+            JSON.stringify(marker)
+        );
+    }
     world.answer((request) =>
         request.method === 'status'
             ? { v: 1, id: request.id, ok: true }
@@ -158,7 +175,7 @@ describe('given a user bookmarks an X status on its own page', () => {
 });
 
 describe('given a user saves a YouTube video to Watch Later', () => {
-    it('user gets no automatic capture until YouTube has a verified signed-in flow', async () => {
+    it('user gets one automatic capture after YouTube confirms Watch Later', async () => {
         const { world, doc } = await setupYouTube();
         world.deliver(
             {
@@ -172,10 +189,59 @@ describe('given a user saves a YouTube video to Watch Later', () => {
         );
         await world.quiesce();
 
-        assert.deepEqual(
-            world.sends.filter((request) => request.method === 'capture'),
-            []
+        const captures = world.sends.filter((request) => request.method === 'capture');
+        assert.equal(captures.length, 1);
+        assert.equal(captures[0].payload.object_key, 'video:jNQXAC9IVRw');
+        assert.equal(world.titles.length, 1);
+    });
+
+    it('user gets one automatic capture after the Watch Later menu closes', async () => {
+        const candidateId = 'youtube-closed-menu-1';
+        const { world, doc } = await setupYouTube({
+            menuOpen: false,
+            marker: {
+                videoId: 'jNQXAC9IVRw',
+                url: YOUTUBE_URL,
+                candidateId,
+                confirmedAt: Date.now(),
+            },
+        });
+        world.deliver(
+            {
+                type: MESSAGE,
+                site: 'youtube.com',
+                objectId: 'jNQXAC9IVRw',
+                url: YOUTUBE_URL,
+                candidateId,
+            },
+            sender(doc)
         );
-        assert.deepEqual(world.titles, []);
+        await world.quiesce();
+
+        const captures = world.sends.filter((request) => request.method === 'capture');
+        assert.equal(captures.length, 1);
+        assert.equal(captures[0].payload.object_key, 'video:jNQXAC9IVRw');
+    });
+
+    it('user gets one automatic capture after YouTube reports Remove from Watch later', async () => {
+        const { world, doc } = await setupYouTube({
+            menuLabel: 'Remove from Watch later',
+            menuTag: 'tp-yt-paper-item',
+        });
+        world.deliver(
+            {
+                type: MESSAGE,
+                site: 'youtube.com',
+                objectId: 'jNQXAC9IVRw',
+                url: YOUTUBE_URL,
+                candidateId: 'youtube-action-label-1',
+            },
+            sender(doc)
+        );
+        await world.quiesce();
+
+        const captures = world.sends.filter((request) => request.method === 'capture');
+        assert.equal(captures.length, 1);
+        assert.equal(captures[0].payload.object_key, 'video:jNQXAC9IVRw');
     });
 });

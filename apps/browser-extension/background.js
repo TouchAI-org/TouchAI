@@ -229,10 +229,28 @@ async function saveTab(tab, intent, selectionText = '') {
 }
 
 async function saveCurrentPageFromPopup() {
-    const tabs = await chrome.tabs?.query?.({ active: true, lastFocusedWindow: true });
-    const tab = tabs?.[0];
+    const tab = await activeNormalTab();
     if (!tab?.id) return feedbackFor('capture-failed');
     return saveTab(tab, 'parent');
+}
+
+async function activeNormalTab() {
+    try {
+        const window = await chrome.windows?.getLastFocused?.({ windowTypes: ['normal'] });
+        if (Number.isInteger(window?.id)) {
+            const tabs = await chrome.tabs?.query?.({ active: true, windowId: window.id });
+            const tab = tabs?.[0];
+            if (tab?.id) return tab;
+        }
+    } catch {
+        // Fall through to the tab query used by browsers without windows.getLastFocused.
+    }
+    try {
+        const tabs = await chrome.tabs?.query?.({ active: true, windowType: 'normal' });
+        return tabs?.[0] ?? null;
+    } catch {
+        return null;
+    }
 }
 
 function failure(code) {
@@ -350,14 +368,15 @@ async function disarmPageScriptSite(site) {
 
 function siteBookmarkName(siteKey) {
     if (siteKey === 'x') return 'x.com';
+    if (siteKey === 'v2ex') return 'v2ex.com';
     if (siteKey === YOUTUBE_BOOKMARK_SITE.key) return YOUTUBE_BOOKMARK_SITE.site;
     return null;
 }
 
 function siteBookmarkDefinition(siteName) {
     if (siteName === YOUTUBE_BOOKMARK_SITE.site) return YOUTUBE_BOOKMARK_SITE;
-    if (siteName !== 'x.com') return null;
-    const site = replySiteByKey('x');
+    if (!['x.com', 'v2ex.com'].includes(siteName)) return null;
+    const site = replySiteByKey(siteName === 'v2ex.com' ? 'v2ex' : 'x');
     return site ? { ...site, site: siteName } : null;
 }
 
@@ -583,7 +602,9 @@ async function acceptSiteBookmark(message, sender) {
     const objectId = String(message?.objectId ?? '');
     const url = String(message?.url ?? '');
     const validObjectId =
-        siteName === 'x.com' ? /^\d{1,32}$/u.test(objectId) : /^[\w-]{6,32}$/u.test(objectId);
+        siteName === 'x.com' || siteName === 'v2ex.com'
+            ? /^\d{1,32}$/u.test(objectId)
+            : /^[\w-]{6,32}$/u.test(objectId);
     if (!site || !Number.isSafeInteger(tabId)) return;
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
     if (!sender.documentId || !site.page.test(url) || !sameReplyPage(sender.url, url)) return;
@@ -603,6 +624,7 @@ async function acceptSiteBookmark(message, sender) {
         siteName,
         objectId,
         url,
+        candidateId,
         retired: false,
         completed: false,
     };
@@ -636,17 +658,11 @@ async function acceptSiteBookmark(message, sender) {
 
         const verified = await chrome.scripting.executeScript({
             target: { tabId, documentIds: [candidate.documentId], allFrames: false },
-            func:
-                siteName === YOUTUBE_BOOKMARK_SITE.site
-                    ? readConfirmedYouTubeBookmark
-                    : readConfirmedXBookmark,
-            args: [candidate.objectId],
+            func: confirmedBookmarkReader(siteName),
+            args: [candidate.objectId, candidate.candidateId],
         });
         const state = verified?.[0];
-        const verifiedObjectId =
-            siteName === YOUTUBE_BOOKMARK_SITE.site
-                ? state?.result?.videoId
-                : state?.result?.objectId;
+        const verifiedObjectId = confirmedBookmarkObjectId(siteName, state?.result);
         if (
             !state ||
             state.frameId !== 0 ||
@@ -659,16 +675,13 @@ async function acceptSiteBookmark(message, sender) {
         }
         if (!siteBookmarkCandidateIsCurrent(candidate)) return;
 
-        const readPage = siteName === YOUTUBE_BOOKMARK_SITE.site ? readYouTubePage : readXPage;
+        const readPage = bookmarkPageReader(siteName);
         const [pageResult] = await chrome.scripting.executeScript({
             target: { tabId, documentIds: [candidate.documentId], allFrames: false },
             func: readPage,
             args: siteName === YOUTUBE_BOOKMARK_SITE.site ? [] : ['parent'],
         });
-        const pageObjectId =
-            siteName === YOUTUBE_BOOKMARK_SITE.site
-                ? locateYouTube(pageResult?.result?.url)?.videoId
-                : pageResult?.result?.statusId;
+        const pageObjectId = bookmarkPageObjectId(siteName, pageResult?.result);
         if (
             !pageResult ||
             pageResult.frameId !== 0 ||
@@ -681,10 +694,7 @@ async function acceptSiteBookmark(message, sender) {
         }
         if (!siteBookmarkCandidateIsCurrent(candidate)) return;
 
-        const payload =
-            siteName === YOUTUBE_BOOKMARK_SITE.site
-                ? captureYouTube(pageResult.result, '', { intent: 'parent' })
-                : captureX(pageResult.result, '', { intent: 'parent' });
+        const payload = captureBookmark(siteName, pageResult.result);
         feedback = feedbackFor(responseCode(await native.send(createCaptureEnvelope(payload))));
     } catch (error) {
         if (siteBookmarkCandidateIsCurrent(candidate)) {
@@ -726,41 +736,119 @@ function readConfirmedXBookmark(objectId) {
     };
 }
 
-function readConfirmedYouTubeBookmark(videoId) {
+function readConfirmedYouTubeBookmark(videoId, candidateId) {
     const currentUrl = new URL(location.href);
     const currentVideoId =
         currentUrl.origin === 'https://www.youtube.com' && currentUrl.pathname === '/watch'
             ? currentUrl.searchParams.get('v')
             : null;
     const watchLaterOptions = [
-        ...document.querySelectorAll('button, [role="menuitem"], [role="menuitemcheckbox"]'),
+        ...document.querySelectorAll(
+            'button, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="option"], tp-yt-paper-item'
+        ),
     ].filter((control) =>
-        /watch later|稍后观看|稍後觀看/iu.test(
+        /watch later|\u7a0d\u540e\u89c2\u770b|\u7a0d\u5f8c\u89c0\u770b/iu.test(
             [control.getAttribute('aria-label'), control.getAttribute('title'), control.textContent]
                 .filter(Boolean)
                 .join(' ')
         )
     );
-    const option = watchLaterOptions.length === 1 ? watchLaterOptions[0] : null;
-    const checked =
-        option?.getAttribute('aria-checked') ??
-        option?.getAttribute('aria-pressed') ??
-        option?.getAttribute('aria-selected') ??
-        null;
-    const label = option
-        ? [option.getAttribute('aria-label'), option.getAttribute('title'), option.textContent]
-              .filter(Boolean)
-              .join(' ')
-        : '';
-    const saved =
-        checked === 'true' ||
-        (/\bselected\b|已选中|已選中|已选择|已選擇/iu.test(label) &&
-            !/\bnot selected\b|未选中|未選中|未选择|未選擇/iu.test(label));
+    const selectedLabel =
+        /remove from watch later|remove watch later|saved to watch later|\u5df2\u4ece\u7a0d\u540e\u89c2\u770b\u79fb\u9664|\u5df2\u4fdd\u5b58\u5230\u7a0d\u540e\u89c2\u770b|\bselected\b|\u5df2\u9009\u4e2d|\u5df2\u9078\u4e2d|\u5df2\u9009\u62e9|\u5df2\u9078\u64c7/iu;
+    const unselectedLabel =
+        /save to watch later|add to watch later|\u4fdd\u5b58\u5230\u7a0d\u540e\u89c2\u770b|\u6dfb\u52a0\u5230\u7a0d\u540e\u89c2\u770b|\bnot selected\b|\u672a\u9009\u4e2d|\u672a\u9078\u4e2d|\u672a\u9009\u62e9|\u672a\u9078\u64c7/iu;
+    const isSaved = (control) => {
+        const checked =
+            control.getAttribute('aria-checked') ??
+            control.getAttribute('aria-pressed') ??
+            control.getAttribute('aria-selected') ??
+            null;
+        const label =
+            [control.getAttribute('aria-label'), control.getAttribute('title'), control.textContent]
+                .filter(Boolean)
+                .join(' ');
+        if (unselectedLabel.test(label)) return false;
+        if (selectedLabel.test(label)) return true;
+        return checked === 'true';
+    };
+    const visibleSaved = watchLaterOptions.some(isSaved);
+    let markerSaved = false;
+    if (!visibleSaved && currentVideoId === videoId) {
+        try {
+            const marker = JSON.parse(
+                window.sessionStorage?.getItem('touchai:youtube:watch-later-confirmed') ?? 'null'
+            );
+            markerSaved =
+                marker?.videoId === videoId &&
+                marker?.candidateId === candidateId &&
+                marker?.url &&
+                new URL(marker.url).pathname === currentUrl.pathname &&
+                Number.isFinite(marker.confirmedAt) &&
+                Date.now() - marker.confirmedAt <= 20_000;
+        } catch {
+            markerSaved = false;
+        }
+    }
     return {
         url: location.href,
         videoId: currentVideoId,
-        saved: currentVideoId === videoId && Boolean(option) && saved,
+        saved: currentVideoId === videoId && (visibleSaved || markerSaved),
     };
+}
+
+function readConfirmedV2exBookmark(topicId) {
+    const current = location.pathname.match(/^\/t\/(\d+)(?:[/?#].*)?$/u);
+    let saved = false;
+    for (const link of document.querySelectorAll('a[href]')) {
+        let parsed;
+        try {
+            parsed = new URL(link.href, location.href);
+        } catch {
+            continue;
+        }
+        const match = parsed.pathname.match(/^\/(favorite|unfavorite)\/topic\/(\d+)(?:[/?#].*)?$/u);
+        if (match?.[1] === 'unfavorite' && match[2] === topicId) {
+            saved = true;
+            break;
+        }
+    }
+    return {
+        url: location.href,
+        topicId: current?.[1] ?? null,
+        saved: current?.[1] === topicId && saved,
+    };
+}
+
+function confirmedBookmarkReader(siteName) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) return readConfirmedYouTubeBookmark;
+    if (siteName === 'v2ex.com') return readConfirmedV2exBookmark;
+    return readConfirmedXBookmark;
+}
+
+function confirmedBookmarkObjectId(siteName, result) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) return result?.videoId;
+    if (siteName === 'v2ex.com') return result?.topicId;
+    return result?.objectId;
+}
+
+function bookmarkPageReader(siteName) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) return readYouTubePage;
+    if (siteName === 'v2ex.com') return readV2exPage;
+    return readXPage;
+}
+
+function bookmarkPageObjectId(siteName, result) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) return locateYouTube(result?.url)?.videoId;
+    if (siteName === 'v2ex.com') return locateV2ex(result?.url)?.topicId;
+    return result?.statusId;
+}
+
+function captureBookmark(siteName, result) {
+    if (siteName === YOUTUBE_BOOKMARK_SITE.site) {
+        return captureYouTube(result, '', { intent: 'parent' });
+    }
+    if (siteName === 'v2ex.com') return captureV2ex(result, '', { intent: 'parent' });
+    return captureX(result, '', { intent: 'parent' });
 }
 
 async function acceptReplyTarget(message, sender) {

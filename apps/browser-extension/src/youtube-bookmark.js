@@ -4,12 +4,20 @@
     const SLOT = '__touchaiYouTubeBookmarkWatcher';
     const CONFIRMED_MESSAGE = 'touchai-site-bookmark-confirmed';
     const RESET_MESSAGE = 'touchai-site-bookmark-reset';
+    const CONFIRMATION_KEY = 'touchai:youtube:watch-later-confirmed';
     const VIDEO_ID = /^[\w-]{6,32}$/u;
     const SAVE_LABEL = /save to playlist|save video to playlist|保存到播放列表|添加到播放列表/iu;
     const WATCH_LATER_LABEL = /watch later|稍后观看|稍後觀看/iu;
+    const ADD_WATCH_LATER_LABEL = /save to watch later|add to watch later|保存到稍后观看|添加到稍后观看/iu;
+    const REMOVE_WATCH_LATER_LABEL =
+        /remove from watch later|remove watch later|saved to watch later|已从稍后观看移除|已保存到稍后观看/iu;
     const SELECTED_LABEL = /\bselected\b|已选中|已選中|已选择|已選擇/iu;
     const NOT_SELECTED_LABEL = /\bnot selected\b|未选中|未選中|未选择|未選擇/iu;
     const EXPIRY_MS = 20_000;
+    const VERIFY_DELAY_MS = 120;
+    const VERIFY_SETTLE_MS = 160;
+    const CONTROL_SELECTOR =
+        'button, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="option"], tp-yt-paper-item';
 
     if (window[SLOT] || location.origin !== 'https://www.youtube.com') return;
 
@@ -44,15 +52,24 @@
     }
 
     function selectionState(control) {
+        const label = controlLabel(control);
+        if (ADD_WATCH_LATER_LABEL.test(label) || NOT_SELECTED_LABEL.test(label)) return false;
+        if (REMOVE_WATCH_LATER_LABEL.test(label) || SELECTED_LABEL.test(label)) return true;
         for (const attribute of ['aria-checked', 'aria-pressed', 'aria-selected']) {
             const value = control.getAttribute(attribute);
             if (value === 'true') return true;
             if (value === 'false') return false;
         }
-        const label = controlLabel(control);
-        if (NOT_SELECTED_LABEL.test(label)) return false;
-        if (SELECTED_LABEL.test(label)) return true;
         return null;
+    }
+
+    function isSaveControl(control) {
+        const label = controlLabel(control);
+        return (
+            SAVE_LABEL.test(label) ||
+            (/\bsave\b/iu.test(label) && !WATCH_LATER_LABEL.test(label)) ||
+            /^(?:保存|添加)$/u.test(label)
+        );
     }
 
     function clearPending() {
@@ -62,6 +79,74 @@
         observer = null;
         if (expiry !== null) window.clearTimeout(expiry);
         expiry = null;
+    }
+
+    function writeConfirmation(candidate) {
+        try {
+            window.sessionStorage?.setItem(
+                CONFIRMATION_KEY,
+                JSON.stringify({
+                    videoId: candidate.videoId,
+                    url: candidate.url,
+                    candidateId: candidate.candidateId,
+                    confirmedAt: Date.now(),
+                })
+            );
+        } catch {
+            // The in-memory message still proves the same trusted interaction.
+        }
+    }
+
+    function watchLaterControl() {
+        return (
+            [...document.querySelectorAll(CONTROL_SELECTOR)]
+                .filter((control) => WATCH_LATER_LABEL.test(controlLabel(control)))
+                .find((control) => selectionState(control) === true) ?? null
+        );
+    }
+
+    function saveControl() {
+        return (
+            [...document.querySelectorAll(CONTROL_SELECTOR)].find((control) =>
+                isSaveControl(control)
+            ) ?? null
+        );
+    }
+
+    function controlFromEvent(event) {
+        const path =
+            typeof event?.composedPath === 'function' ? event.composedPath() : [event?.target];
+        for (const target of path) {
+            if (typeof target?.matches === 'function' && target.matches(CONTROL_SELECTOR)) {
+                return target;
+            }
+            const control =
+                typeof target?.closest === 'function' ? target.closest(CONTROL_SELECTOR) : null;
+            if (control) return control;
+        }
+        return null;
+    }
+
+    function scheduleMenuVerification(candidate) {
+        if (candidate.verificationScheduled) return;
+        candidate.verificationScheduled = true;
+        window.setTimeout(() => {
+            if (pending !== candidate) return;
+
+            if (watchLaterControl()) {
+                confirmPending();
+                return;
+            }
+
+            const save = saveControl();
+            if (!save || typeof save.click !== 'function') return;
+            save.click();
+            window.setTimeout(() => {
+                if (pending !== candidate) return;
+                confirmPending();
+                if (pending !== candidate && typeof save.click === 'function') save.click();
+            }, VERIFY_SETTLE_MS);
+        }, VERIFY_DELAY_MS);
     }
 
     function confirmPending() {
@@ -79,7 +164,15 @@
             clearPending();
             return;
         }
-        if (!candidate.control.isConnected || selectionState(candidate.control) !== true) return;
+        const liveControl = watchLaterControl();
+        const control =
+            liveControl ?? (selectionState(candidate.control) === true ? candidate.control : null);
+        if (!control) {
+            scheduleMenuVerification(candidate);
+            return;
+        }
+
+        writeConfirmation(candidate);
 
         clearPending();
         try {
@@ -88,7 +181,7 @@
                 site: 'youtube.com',
                 objectId: candidate.videoId,
                 url: candidate.url,
-                candidateId: crypto.randomUUID(),
+                candidateId: candidate.candidateId,
             });
             if (result && typeof result.catch === 'function') void result.catch(() => {});
         } catch {
@@ -97,15 +190,13 @@
     }
 
     function clickedControl(event) {
-        if (!event.isTrusted || !(event.target instanceof Element)) return;
-        const control = event.target.closest(
-            'button, [role="button"], [role="menuitem"], [role="menuitemcheckbox"]'
-        );
+        if (!event.isTrusted) return;
+        const control = controlFromEvent(event);
         if (!control) return;
 
         const current = currentVideo();
         const label = controlLabel(control);
-        if (SAVE_LABEL.test(label) && current) {
+        if (isSaveControl(control) && current) {
             clearPending();
             awaitingSelection = { ...current, url: location.href };
             expiry = window.setTimeout(clearPending, EXPIRY_MS);
@@ -132,10 +223,15 @@
             return;
         }
 
-        pending = { ...awaitingSelection, control };
+        pending = {
+            ...awaitingSelection,
+            control,
+            candidateId: crypto.randomUUID(),
+            verificationScheduled: false,
+        };
         awaitingSelection = null;
         observer = new MutationObserver(confirmPending);
-        observer.observe(control, {
+        observer.observe(document.documentElement, {
             attributes: true,
             attributeFilter: [
                 'aria-checked',
@@ -148,9 +244,22 @@
             characterData: true,
             subtree: true,
         });
+        observer.observe(pending.control, {
+            attributes: true,
+            attributeFilter: [
+                'aria-checked',
+                'aria-pressed',
+                'aria-selected',
+                'aria-label',
+                'title',
+            ],
+        });
+        scheduleMenuVerification(pending);
     }
 
-    document.addEventListener('click', clickedControl, { capture: true, passive: true });
+    for (const type of ['pointerup', 'click']) {
+        document.addEventListener(type, clickedControl, { capture: true, passive: true });
+    }
     for (const type of ['pagehide', 'hashchange', 'popstate', 'yt-navigate-finish']) {
         window.addEventListener(type, clearPending);
     }

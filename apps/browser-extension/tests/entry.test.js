@@ -300,6 +300,7 @@ const handlers = [];
 const executed = [];
 const captures = [];
 const titles = [];
+const tabQueries = [];
 let waiting = null;
 let page = null;
 let listener = null;
@@ -364,8 +365,15 @@ globalThis.chrome = {
             waiting?.();
         },
     },
+    windows: {
+        getLastFocused: async () => ({ id: 42, type: 'normal' }),
+    },
     tabs: {
-        query: async () => [{ id: 7, url: page.url }],
+        query: async (query) => {
+            tabQueries.push(query);
+            if (query?.lastFocusedWindow) return [];
+            return [{ id: 7, url: page.url }];
+        },
     },
     contextMenus: {
         onClicked: {
@@ -398,6 +406,7 @@ function start(nextPage) {
     executed.length = 0;
     captures.length = 0;
     titles.length = 0;
+    tabQueries.length = 0;
     page = nextPage;
     return new Promise((resolve) => {
         waiting = resolve;
@@ -455,6 +464,15 @@ async function menuSave(nextPage, info) {
 
 // The page below is a bounded DOM stand-in run in a vm, not Chrome, Edge or a real site.
 describe('user decides what gets saved through the entry they used (DOM stand-in)', () => {
+    it('user popup focused, when saving the current page, then uses the active normal tab', async () => {
+        const topic = linuxDoPost({ number: 1, text: '首帖正文', author: '楼主' });
+
+        const feedback = await popupSave(linuxDoPage({ posts: [topic] }));
+
+        assert.deepEqual(feedback, { tone: 'ok', text: '已保存' });
+        assert.deepEqual(tabQueries, [{ active: true, windowId: 42 }]);
+    });
+
     it('user saves the active page from the toolbar popup after native confirmation', async () => {
         const topic = linuxDoPost({ number: 1, text: '首帖正文', author: '楼主' });
         const reply = linuxDoPost({ number: 15, text: '当前楼层正文', author: '折页' });

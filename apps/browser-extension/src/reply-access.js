@@ -10,6 +10,7 @@ export const REPLY_SCRIPT = 'src/reply-target.js';
 export const LINUX_DO_BOOKMARK_SCRIPT = 'src/linuxdo-bookmark.js';
 export const X_BOOKMARK_SCRIPT = 'src/x-bookmark.js';
 export const YOUTUBE_BOOKMARK_SCRIPT = 'src/youtube-bookmark.js';
+export const V2EX_BOOKMARK_SCRIPT = 'src/v2ex-bookmark.js';
 export const REPLY_TARGET_MESSAGE = 'touchai-reply-target';
 export const REPLY_RESET_MESSAGE = 'touchai-reply-reset';
 export const SITE_BOOKMARK_MESSAGE = 'touchai-site-bookmark-confirmed';
@@ -85,6 +86,16 @@ export function siteScriptRegistrationShape(site) {
 
 /** The whole reply is read in the top frame only, and never in the page's own world. */
 export function REPLY_REGISTRATION_SHAPE(site) {
+    if (site.key === 'v2ex') {
+        return {
+            id: replyRegistrationId(site.key),
+            matches: [site.origin],
+            js: [REPLY_SCRIPT, V2EX_BOOKMARK_SCRIPT],
+            runAt: 'document_start',
+            allFrames: false,
+            world: 'ISOLATED',
+        };
+    }
     return {
         id: replyRegistrationId(site.key),
         matches: [site.origin],

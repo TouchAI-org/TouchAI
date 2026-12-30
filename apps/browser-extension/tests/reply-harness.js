@@ -463,7 +463,7 @@ export function createWorld() {
         return doc.context;
     };
 
-    const openDocument = ({ url, root, title = '' }) => {
+    const openDocument = ({ url, root, title = '', sessionData = new Map() }) => {
         const parsed = new URL(url);
         const doc = {
             documentId: `document-${++docSeq}`,
@@ -475,6 +475,7 @@ export function createWorld() {
             windowListeners: new Map(),
             mutationObservers: [],
             selection: null,
+            sessionData,
         };
         const record = (map) => (type, handler, options) => {
             const list = map.get(type) ?? [];
@@ -506,6 +507,26 @@ export function createWorld() {
             removeEventListener: forget(doc.windowListeners),
             setTimeout,
             clearTimeout,
+        };
+        doc.window.sessionStorage = {
+            get length() {
+                return doc.sessionData.size;
+            },
+            key(index) {
+                return [...doc.sessionData.keys()][index] ?? null;
+            },
+            getItem(key) {
+                return doc.sessionData.has(String(key)) ? doc.sessionData.get(String(key)) : null;
+            },
+            setItem(key, value) {
+                doc.sessionData.set(String(key), String(value));
+            },
+            removeItem(key) {
+                doc.sessionData.delete(String(key));
+            },
+            clear() {
+                doc.sessionData.clear();
+            },
         };
         doc.window.top = doc.window;
         doc.window.self = doc.window;
@@ -553,7 +574,12 @@ export function createWorld() {
         if (notify) world.tabsUpdated(previous.tabId, { status: 'loading', url });
         previous.alive = false;
         previous.status = 'loading';
-        const doc = openDocument({ url: url ?? previous.url, root, title });
+        const doc = openDocument({
+            url: url ?? previous.url,
+            root,
+            title,
+            sessionData: previous.sessionData,
+        });
         doc.tabId = previous.tabId;
         world.docs.push(doc);
         world.applyRegistrations(doc);
@@ -599,9 +625,14 @@ export function createWorld() {
         return event;
     };
 
-    world.clickIn = async (doc, target, { trusted = true } = {}) => {
-        const event = { type: 'click', target, isTrusted: trusted };
-        for (const entry of [...(doc.listeners.get('click') ?? [])]) entry.handler(event);
+    world.clickIn = async (doc, target, { trusted = true, path = null, type = 'click' } = {}) => {
+        const event = {
+            type,
+            target,
+            isTrusted: trusted,
+            composedPath: () => path ?? [target],
+        };
+        for (const entry of [...(doc.listeners.get(type) ?? [])]) entry.handler(event);
         await world.tick();
     };
 
