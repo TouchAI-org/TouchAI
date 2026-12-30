@@ -182,6 +182,7 @@ function createPreviewSession(skills?: SkillSessionOptions): SearchSessionApi {
 }
 
 const search: SearchApi = {
+    readKnowledge: async () => null,
     getFileStatus: async () => ({
         provider: 'everything',
         db_loaded: true,

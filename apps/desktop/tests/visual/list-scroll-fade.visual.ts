@@ -72,7 +72,7 @@ for (const { width, theme } of [
         await expect(trigger).toHaveText(label);
     });
 
-    test(`user given a ${theme} searchable list at ${width}px when scrolling and filtering then sees directional fades that disappear for a complete result`, async ({
+    test(`user given a ${theme} searchable list at ${width}px when scrolling, filtering and choosing then sees stable selection and directional fades`, async ({
         page,
     }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -83,7 +83,8 @@ for (const { width, theme } of [
         await page.evaluate((value) => {
             document.documentElement.dataset.theme = value;
         }, theme);
-        await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+        const trigger = page.locator('.t-dropdown-trigger').nth(2);
+        await trigger.click();
         const search = page.getByPlaceholder('Find a provider');
         const list = page
             .locator('[data-dropdown-list]')
@@ -98,7 +99,8 @@ for (const { width, theme } of [
         await expectFade(list, false, true);
         await search.fill('Gemini');
         await search.press('Enter');
-        await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toBeVisible();
+        await expect(search).toBeHidden();
+        await expect(trigger).toHaveText('Gemini');
     });
 
     test(`user given ${theme} provider and server lists at ${width}px when scrolling then sees the remaining content indicated and complete final add actions`, async ({

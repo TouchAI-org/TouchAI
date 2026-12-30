@@ -20,7 +20,7 @@ fn response(body: &str) -> String {
     )
 }
 
-fn server(responses: Vec<String>) -> (String, thread::JoinHandle<Vec<String>>) {
+pub(crate) fn server(responses: Vec<String>) -> (String, thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let address = listener.local_addr().unwrap();
@@ -181,6 +181,30 @@ fn user_is_told_why_a_transfer_cannot_start() {
 
     assert!(matches!(error, DownloadError::InvalidRequest(_)));
     assert!(!destination.exists());
+}
+
+#[test]
+fn user_gets_a_network_read_error_when_the_server_interrupts_a_file_download() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("asset.partial");
+    let (url, worker) = server(vec![
+        "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\npart".into(),
+    ]);
+    let result = download_to_path(
+        &DownloadRequest {
+            url: &url,
+            destination: &path,
+            expected_size: 8,
+            expected_sha256: None,
+            resume: false,
+            timeouts: DownloadTimeouts::default(),
+        },
+        None,
+    );
+    worker.join().unwrap();
+    let message = result.unwrap_err().to_string();
+    assert!(message.contains("response body"));
+    assert!(!message.contains("file operation"), "{message}");
 }
 
 #[test]

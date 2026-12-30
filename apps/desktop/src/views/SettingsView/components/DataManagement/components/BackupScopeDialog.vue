@@ -27,7 +27,7 @@
     const groups = [
         { key: 'settings', children: ['preferences', 'models'] },
         { key: 'toolSettings', children: ['tools', 'mcp', 'browser', 'webSearch', 'computerUse'] },
-        { key: 'data', children: ['conversations', 'searchHistory'] },
+        { key: 'data', children: ['conversations', 'searchHistory', 'knowledge'] },
     ] as const;
     const expanded = ref<string[]>(groups.map((group) => group.key));
     const available = computed(() => backupSelection(props.available));

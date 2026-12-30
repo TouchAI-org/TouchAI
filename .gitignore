@@ -50,6 +50,9 @@ rust-target/
 rust-temp/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+# The host package builds in its own cargo roots: in-package and desktop fallback.
+apps/desktop/native-host/target/
+apps/desktop/src-tauri/native-host-target/
 
 # The JSON report the component visual layer writes when CI runs it.
 test-results/

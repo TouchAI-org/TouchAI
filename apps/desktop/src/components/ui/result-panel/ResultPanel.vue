@@ -25,39 +25,57 @@
         @click.self="emit('blankClick')"
     >
         <div
-            :id="listId"
-            :ref="assignViewport"
-            data-slot="result-panel-viewport"
-            data-scrollbar="hidden"
-            :data-scroll-fade="floating ? '' : undefined"
-            :role="listId ? 'listbox' : undefined"
-            :aria-label="listLabel"
-            :aria-busy="state?.kind === 'loading' || busy"
-            class="flex min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain"
-            :class="[
-                floating ? 'w-full px-2' : 'mx-1 rounded-card bg-search-surface p-2',
-                layout === 'grid' ? 'items-start' : 'flex-col',
-                viewportHeight === undefined ? 'max-h-80 flex-none' : '',
-            ]"
+            class="flex min-h-0 w-full"
             :style="{
-                ...(floating ? scrollFadeStyle : {}),
                 height:
                     fittedViewportHeight === undefined ? undefined : `${fittedViewportHeight}px`,
-                padding:
-                    floating || viewportPadding === undefined ? undefined : `${viewportPadding}px`,
             }"
-            @scroll.passive="emit('scroll', $event)"
-            @wheel="handleWheel"
-            @click.self="emit('blankClick')"
         >
-            <EmptyState
-                v-if="state"
-                :type="state.kind === 'error' ? 'error' : 'empty'"
-                size="inline"
-                :title="state.message"
-                class="w-full"
-            />
-            <slot v-else />
+            <div
+                :id="listId"
+                :ref="assignViewport"
+                data-slot="result-panel-viewport"
+                data-scrollbar="hidden"
+                :data-scroll-fade="floating ? '' : undefined"
+                :role="listId ? 'listbox' : undefined"
+                :aria-label="listLabel"
+                :aria-busy="state?.kind === 'loading' || busy"
+                :aria-hidden="previewExpanded || undefined"
+                :inert="previewExpanded || undefined"
+                class="flex min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+                :class="[
+                    floating ? 'w-full px-2' : 'mx-1 rounded-card bg-search-surface p-2',
+                    layout === 'grid' ? 'items-start' : 'flex-col',
+                    viewportHeight === undefined ? 'max-h-80' : '',
+                    previewExpanded ? 'invisible' : '',
+                ]"
+                :style="{
+                    ...(floating ? scrollFadeStyle : {}),
+                    height:
+                        fittedViewportHeight === undefined
+                            ? undefined
+                            : `${fittedViewportHeight}px`,
+                    maxHeight: fittedViewportHeight === undefined ? undefined : '100%',
+                    padding: previewExpanded
+                        ? '0px'
+                        : floating || viewportPadding === undefined
+                          ? undefined
+                          : `${viewportPadding}px`,
+                }"
+                @scroll.passive="emit('scroll', $event)"
+                @wheel="handleWheel"
+                @click.self="emit('blankClick')"
+            >
+                <EmptyState
+                    v-if="state"
+                    :type="state.kind === 'error' ? 'error' : 'empty'"
+                    size="inline"
+                    :title="state.message"
+                    class="w-full"
+                />
+                <slot v-else />
+            </div>
+            <slot name="preview" />
         </div>
         <div
             v-if="!floating && (shortcuts.length || statusGroups.length || busy || $slots.actions)"
@@ -126,6 +144,7 @@
             viewportHeight?: number;
             viewportPadding?: number;
             rowHeight?: number;
+            previewExpanded?: boolean;
         }>(),
         {
             layout: 'list',
@@ -144,6 +163,7 @@
             viewportHeight: undefined,
             viewportPadding: undefined,
             rowHeight: undefined,
+            previewExpanded: false,
         }
     );
 
@@ -185,6 +205,11 @@
 
     function handleMouseDown(event: MouseEvent) {
         if (!props.preserveFocus) return;
+        if (
+            event.target instanceof Element &&
+            event.target.closest('[data-slot="result-panel-preview"]')
+        )
+            return;
         event.preventDefault();
         event.stopPropagation();
     }
@@ -244,7 +269,7 @@
         }
     }
 
-    function getContentHeight(): number {
+    function getChromeHeight(): number {
         const panel = panelElement.value;
         if (!panel) return 0;
         const style = getComputedStyle(panel);
@@ -256,11 +281,13 @@
             style.marginTop,
             style.marginBottom,
         ].reduce((total, value) => total + (Number.parseFloat(value) || 0), 0);
+        return chrome + (footerElement.value?.getBoundingClientRect().height ?? 0);
+    }
+
+    function getContentHeight(): number {
         return Math.min(
             props.maxHeight ?? Infinity,
-            (fittedViewportHeight.value ?? viewport.value?.scrollHeight ?? 0) +
-                (footerElement.value?.getBoundingClientRect().height ?? 0) +
-                chrome
+            (fittedViewportHeight.value ?? viewport.value?.scrollHeight ?? 0) + getChromeHeight()
         );
     }
 
@@ -269,6 +296,7 @@
             () => props.viewportHeight,
             () => props.state,
             () => props.floating,
+            () => props.previewExpanded,
             () => props.shortcuts,
             statusGroups,
         ],
@@ -276,7 +304,7 @@
         { flush: 'post' }
     );
     onMounted(() => emit('contentResize'));
-    defineExpose({ getContentHeight });
+    defineExpose({ getContentHeight, getChromeHeight });
 
     function revealActiveItem(container = viewport.value, id = props.activeItemId) {
         const element = id ? container?.ownerDocument.getElementById(id) : null;

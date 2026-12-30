@@ -90,6 +90,7 @@ pub(crate) async fn run_import_backup(
                 (selection.web_search, "web_search.sql"),
                 (selection.computer_use, "computer_use.sql"),
                 (selection.search_history, "search_history.sql"),
+                (selection.knowledge, "knowledge.sql"),
             ] {
                 if selected {
                     execute_sql_artifact_on_connection(
