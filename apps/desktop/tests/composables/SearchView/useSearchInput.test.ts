@@ -138,13 +138,13 @@ describe('when the user adds files to the draft', () => {
         expect(attachment.supportStatus).toBe('supported');
     });
 
-    it('user given an existing file when restoring another reference then keeps both in order with current model support', () => {
+    it('user given an existing file when restoring another reference then keeps both in order with current model support', async () => {
         const attachments = useSearchAttachments({
             attachments: ref([createAttachmentIndex('keep', 'file')]),
         });
         attachments.handleModelChange({ supportsFiles: true, supportsImages: false });
 
-        attachments.restoreAttachment(
+        await attachments.restoreAttachment(
             createAttachmentIndex('restored', 'image', { supportStatus: 'supported' })
         );
 
@@ -156,12 +156,14 @@ describe('when the user adds files to the draft', () => {
         ]);
     });
 
-    it('user given a reference already in the draft when its restoration repeats then retains one unchanged attachment', () => {
+    it('user given a reference already in the draft when its restoration repeats then retains one unchanged attachment', async () => {
         const attachment = createAttachmentIndex('keep', 'file');
         const attachments = useSearchAttachments({ attachments: ref([attachment]) });
         attachments.handleModelChange({ supportsFiles: true, supportsImages: true });
 
-        attachments.restoreAttachment(createAttachmentIndex('keep', 'file', { name: 'stale.txt' }));
+        await attachments.restoreAttachment(
+            createAttachmentIndex('keep', 'file', { name: 'stale.txt' })
+        );
 
         expect(attachments.attachments.value).toEqual([
             { ...attachment, supportStatus: 'supported' },

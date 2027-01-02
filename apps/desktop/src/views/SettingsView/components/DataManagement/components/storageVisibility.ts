@@ -7,8 +7,10 @@ import type {
 
 const HIDDEN_PARTS = new Set<StorageCategoryPart>(['screenshots']);
 
-function isVisiblePart(part: StorageCategoryPart): boolean {
-    return !HIDDEN_PARTS.has(part);
+function isHiddenPart(part: StorageCategoryPartUsage): boolean {
+    // Only redundant hard-link aliases are hidden. A standalone screenshot owns
+    // physical bytes and must stay visible in the category, total, and chart.
+    return HIDDEN_PARTS.has(part.id) && part.bytes === 0;
 }
 
 function remaining(total: number, hidden: number): number {
@@ -16,7 +18,7 @@ function remaining(total: number, hidden: number): number {
 }
 
 function hiddenParts(category: StorageCategoryUsage): StorageCategoryPartUsage[] {
-    return (category.parts ?? []).filter((part) => !isVisiblePart(part.id));
+    return (category.parts ?? []).filter(isHiddenPart);
 }
 
 export function storageCategoryForUi(category: StorageCategoryUsage): StorageCategoryUsage {
@@ -50,7 +52,7 @@ export function storageCategoryForUi(category: StorageCategoryUsage): StorageCat
             category.unusedFileCount === undefined
                 ? undefined
                 : remaining(category.unusedFileCount, hiddenUnusedFiles),
-        parts: category.parts?.filter((part) => isVisiblePart(part.id)),
+        parts: category.parts?.filter((part) => !isHiddenPart(part)),
     };
 }
 

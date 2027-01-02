@@ -127,6 +127,15 @@ export const useSettingsStore = defineStore('settings', () => {
         pendingMutations.set(key, { token, value });
         mirror(source);
 
+        try {
+            if (!initialized.value) {
+                await initialize();
+            }
+        } catch (error) {
+            settlePendingMutation(key, token);
+            throw error;
+        }
+
         let result: SettingsMutationResult;
         try {
             result = await source.mutate(key, value);

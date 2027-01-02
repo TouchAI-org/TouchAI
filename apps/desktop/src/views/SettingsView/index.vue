@@ -187,6 +187,7 @@
     const activeViewRef = ref<ComponentPublicInstance | null>(null);
     const resolvedSection = ref<NavigationSection | null>(null);
     const pendingUpdateRequest = ref<ShowUpdateSettingsOptions | null>(null);
+    let pendingUpdateScroll = false;
     const modelSetupRequest = ref<ModelSetupRequest | null>(null);
     let modelSetupSequence = 0;
     let pendingSearchResult: SettingsSearchResult | null = null;
@@ -265,6 +266,7 @@
     const handleNavigate = (section: NavigationSection) => {
         cancelPendingSearch();
         pendingUpdateRequest.value = null;
+        pendingUpdateScroll = false;
         modelSetupRequest.value = null;
         rememberSectionScroll();
         if (activeSection.value !== section) resolvedSection.value = null;
@@ -329,6 +331,7 @@
     const handleSearchSelect = async (result: SettingsSearchResult) => {
         modelSetupRequest.value = null;
         cancelPendingSearch();
+        pendingUpdateScroll = false;
         scrollRestoreSection = null;
         rememberSectionScroll();
         if (activeSection.value !== result.section) resolvedSection.value = null;
@@ -365,6 +368,17 @@
         return true;
     };
 
+    const scrollToUpdateSection = () => {
+        if (unmounted || activeSection.value !== 'general' || !pendingUpdateScroll) return;
+        const target = document.querySelector('[data-settings-update-section="true"]');
+        if (!target) return;
+        pendingUpdateScroll = false;
+        target.scrollIntoView({
+            block: 'start',
+            behavior: 'smooth',
+        });
+    };
+
     const handleContentResolved = async () => {
         const section = activeSection.value;
         await nextTick();
@@ -377,6 +391,7 @@
         }
         if (section === 'general') {
             void invokePendingUpdateRequest();
+            scrollToUpdateSection();
         }
         if (pendingSearchResult?.section === section) {
             locateSearchResult(pendingSearchResult);
@@ -388,14 +403,11 @@
         cancelPendingSearch();
         scrollRestoreSection = null;
         pendingUpdateRequest.value = options?.checkAndOpen ? options : null;
+        pendingUpdateScroll = true;
         activeSection.value = 'general';
         await nextTick();
         window.setTimeout(() => {
-            if (unmounted || activeSection.value !== 'general') return;
-            document.querySelector('[data-settings-update-section="true"]')?.scrollIntoView({
-                block: 'start',
-                behavior: 'smooth',
-            });
+            scrollToUpdateSection();
         }, 0);
         void invokePendingUpdateRequest();
     };
@@ -477,6 +489,7 @@
 
     onBeforeUnmount(() => {
         unmounted = true;
+        pendingUpdateScroll = false;
         if (document.documentElement.dataset.windowSurface === 'settings') {
             if (previousWindowSurfaceAttribute === undefined) {
                 delete document.documentElement.dataset.windowSurface;

@@ -639,12 +639,12 @@ impl StorageRuntime {
         window: &str,
         paths: Option<Vec<PathBuf>>,
     ) -> Result<String, String> {
-        let _pin = self.pin_gate.read().await;
         let owner_generation = self
             .activity_generations
             .get(window)
             .ok_or("storage_invalid_path")?;
         let generation = owner_generation.load(Ordering::Acquire);
+        let _pin = self.pin_gate.read().await;
         let paths = match paths {
             Some(paths) => {
                 let physical_cache = self.physical_cache_root().await?;
@@ -694,12 +694,12 @@ impl StorageRuntime {
     }
 
     pub async fn pin_paths(&self, window: &str, paths: Vec<PathBuf>) -> Result<String, String> {
-        let _pin = self.pin_gate.read().await;
         let owner_generation = self
             .activity_generations
             .get(window)
             .ok_or("storage_invalid_path")?;
         let generation = owner_generation.load(Ordering::Acquire);
+        let _pin = self.pin_gate.read().await;
         let physical_cache = self.physical_cache_root().await?;
         let paths = validate_pin_paths(&self.cache, &physical_cache, paths)?;
         let mut activities = self.activities.lock().await;

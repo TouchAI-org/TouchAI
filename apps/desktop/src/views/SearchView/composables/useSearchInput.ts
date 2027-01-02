@@ -55,21 +55,28 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
     const { createAttachment } = useClipboardDraftApi();
     const { acquireActivity: acquireStorageActivity } = useStorageApi();
     const attachments = options.attachments ?? ref<Index[]>([]);
-    const protectionPaths = () => {
+    const attachmentPaths = (items: Index[]) => {
         const paths = new Set<string>();
-        for (const attachment of attachments.value) {
+        for (const attachment of items) {
             if (attachment.path) paths.add(attachment.path);
             if (attachment.originPath) paths.add(attachment.originPath);
         }
+        return [...paths].sort();
+    };
+    const protectionPaths = () => {
+        const paths = new Set<string>(attachmentPaths(attachments.value));
         for (const path of options.retainedAttachmentPaths?.() ?? []) {
             if (path) paths.add(path);
         }
         return [...paths].sort();
     };
+    let protectBeforeExpose: (paths: string[]) => Promise<void> = async () => {};
     if (getCurrentScope()) {
         let generation = 0;
         let disposed = false;
         let release: (() => Promise<void>) | null = null;
+        let protectedPaths = new Set<string>();
+        let guards: Array<{ paths: Set<string>; release: () => Promise<void> }> = [];
         let retryTimer: ReturnType<typeof setTimeout> | null = null;
         const clearRetry = () => {
             if (retryTimer !== null) {
@@ -82,30 +89,56 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
                 log.error('[SearchDraft] Storage protection release failed', error)
             );
         };
+        const releaseGuards = (coveredBy?: Set<string>) => {
+            guards = guards.filter((guard) => {
+                if (coveredBy && [...guard.paths].some((path) => !coveredBy.has(path))) {
+                    return true;
+                }
+                releaseLease(guard.release);
+                return false;
+            });
+        };
+        protectBeforeExpose = async (paths: string[]) => {
+            if (!paths.length) return;
+            try {
+                const releaseGuard = await acquireStorageActivity(paths);
+                if (disposed) {
+                    releaseLease(releaseGuard);
+                    return;
+                }
+                // A path already covered by the installed draft lease needs no extra hold.
+                if (paths.every((path) => protectedPaths.has(path))) {
+                    releaseLease(releaseGuard);
+                    return;
+                }
+                guards.push({ paths: new Set(paths), release: releaseGuard });
+            } catch (error) {
+                log.error('[SearchDraft] Storage protection unavailable', error);
+            }
+        };
         const acquire = (
             current: number,
             paths: string[],
             previous: (() => Promise<void>) | null
         ): void => {
             void acquireStorageActivity(paths)
-                .then(async (lease) => {
+                .then((lease) => {
                     if (disposed || current !== generation) {
-                        await lease();
+                        releaseLease(lease);
                         return;
                     }
                     release = lease;
+                    protectedPaths = new Set(paths);
                     releaseLease(previous);
+                    releaseGuards(protectedPaths);
                 })
                 .catch((error) => {
                     log.error('[SearchDraft] Storage protection unavailable', error);
                     if (disposed || current !== generation) return;
-                    release = previous;
                     retryTimer = setTimeout(() => {
                         retryTimer = null;
                         if (!disposed && current === generation) {
-                            const retained = release;
-                            release = null;
-                            acquire(current, paths, retained);
+                            acquire(current, paths, previous);
                         }
                     }, PROTECTION_RETRY_MS);
                 });
@@ -118,13 +151,16 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
             (key) => {
                 const current = ++generation;
                 clearRetry();
-                const previous = release;
-                release = null;
                 if (!key) {
-                    releaseLease(previous);
+                    releaseLease(release);
+                    release = null;
+                    protectedPaths = new Set();
+                    releaseGuards();
                     return;
                 }
-                acquire(current, JSON.parse(key) as string[], previous);
+                // Keep the current lease reachable until the replacement settles so clearing
+                // the draft or disposing the scope can never abandon it.
+                acquire(current, JSON.parse(key) as string[], release);
             },
             // Snapshot and visible attachments change together during history navigation.
             { immediate: true, flush: 'post' }
@@ -134,8 +170,10 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
             generation++;
             stop();
             clearRetry();
+            releaseGuards();
             releaseLease(release);
             release = null;
+            protectedPaths = new Set();
         });
     }
     const modelCapabilities = ref<SearchModelCapabilities>({
@@ -178,7 +216,9 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
         attachments.value = [];
     }
 
-    function restoreAttachment(attachment: Index) {
+    async function restoreAttachment(attachment: Index) {
+        if (attachments.value.some((current) => current.id === attachment.id)) return;
+        await protectBeforeExpose(attachmentPaths([attachment]));
         if (attachments.value.some((current) => current.id === attachment.id)) return;
         attachment.supportStatus = getAttachmentSupportStatus(attachment);
         attachments.value.push(attachment);
@@ -217,6 +257,7 @@ export function useSearchAttachments(options: UseSearchAttachmentsOptions = {}) 
     async function createNormalizedAttachment(type: 'image' | 'file', path: string) {
         const attachment = await createAttachment(type, path);
         attachment.supportStatus = getAttachmentSupportStatus(attachment);
+        await protectBeforeExpose(attachmentPaths([attachment]));
         return attachment;
     }
 

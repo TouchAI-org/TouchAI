@@ -49,13 +49,13 @@
         confirm: [selection: StorageCleanupSelection];
         readingChange: [reading: boolean];
     }>();
-    type VisibleStoragePart = Exclude<StorageCategoryPart, 'screenshots'>;
-    const partKeys: Record<VisibleStoragePart, MessageKey> = {
+    const partKeys: Record<StorageCategoryPart, MessageKey> = {
         images: 'settings.storage.part.images',
         documents: 'settings.storage.part.documents',
         originals: 'settings.storage.part.originals',
         referenced: 'settings.storage.part.referenced',
         unreferenced: 'settings.storage.part.unreferenced',
+        screenshots: 'settings.storage.part.screenshots',
         temporary_files: 'settings.storage.part.temporaryFiles',
         cua_recordings: 'settings.storage.part.cuaRecordings',
         agent_desktop_recordings: 'settings.storage.part.agentDesktopRecordings',
@@ -92,6 +92,7 @@
         browser_site_data: 'settings.storage.part.siteDataDescription',
         skills: 'settings.storage.part.skillsDescription',
         referenced: 'settings.storage.part.referencedDescription',
+        screenshots: 'settings.storage.part.referencedDescription',
         usage: 'settings.storage.part.usageDescription',
         model_usage: 'settings.storage.part.usageDescription',
         search_usage: 'settings.storage.part.usageDescription',
@@ -110,6 +111,7 @@
         'originals',
         'referenced',
         'unreferenced',
+        'screenshots',
         'temporary_files',
         'cua_recordings',
         'agent_desktop_recordings',
@@ -127,6 +129,7 @@
         originals: 'settings.storage.items.consequence.originals',
         referenced: 'settings.storage.items.consequence.referenced',
         unreferenced: 'settings.storage.items.consequence.unreferenced',
+        screenshots: 'settings.storage.items.consequence.screenshots',
         temporary_files: 'settings.storage.items.consequence.temporaryFiles',
         cua_recordings: 'settings.storage.items.consequence.cuaRecordings',
         agent_desktop_recordings: 'settings.storage.items.consequence.agentDesktopRecordings',
@@ -208,6 +211,13 @@
                     descriptionKey: 'settings.storage.part.historyDescription',
                     category: 'browser',
                     parts: ['browser_history'],
+                },
+                {
+                    key: 'screenshots',
+                    labelKey: 'settings.storage.part.screenshots',
+                    descriptionKey: 'settings.storage.part.referencedDescription',
+                    category: 'temporary',
+                    parts: ['screenshots'],
                 },
             ],
         },
@@ -357,7 +367,7 @@
         return (itemParts as readonly StorageCategoryPart[]).includes(part);
     }
     function partLabel(part: StorageCategoryPart) {
-        return t(partKeys[part as VisibleStoragePart]);
+        return t(partKeys[part]);
     }
     function partConsequence(part: StorageCategoryPart) {
         return isItemPart(part) ? t(itemPartConsequenceKeys[part]) : undefined;
@@ -717,46 +727,6 @@
         if (states.every((state) => state === false)) return false;
         return states.every((state) => state === true) ? true : 'indeterminate';
     });
-    function partFullySelected(category: StorageCategory, part: StorageCategoryPart) {
-        const items = pickedItems.value[part];
-        if (!items) return true;
-        const entry = partUsage(category, part);
-        if (items.unused) {
-            return (
-                !items.all &&
-                items.items.length === 0 &&
-                items.excluded.length === 0 &&
-                items.periods.length === 0 &&
-                !!entry &&
-                entry.fileCount > 0 &&
-                entry.unusedFileCount === entry.fileCount &&
-                partUnusedCount(entry) === entry.fileCount
-            );
-        }
-        return (
-            items.all &&
-            items.items.length === 0 &&
-            items.excluded.length === 0 &&
-            items.periods.length === 0
-        );
-    }
-    function categoryFullySelected(category: StorageCategory) {
-        if (!selected.value.includes(category)) return false;
-        if (unusedCategories.value.has(category)) {
-            const entry = usage(category);
-            return !!entry && entry.fileCount > 0 && entry.unusedFileCount === entry.fileCount;
-        }
-        const choices = parts(category);
-        if (!choices.length) return true;
-        const chosen = partSelection(category);
-        return choices.every(
-            (part) => chosen.includes(part.id) && partFullySelected(category, part.id)
-        );
-    }
-    const allSelectableFilesSelected = computed(() => {
-        const keys = [...availableKeys.value].filter((category) => category !== 'database');
-        return keys.length > 0 && keys.every((category) => categoryFullySelected(category));
-    });
     const allUnusedFilesSelected = computed(() => {
         if (!hasUnusedFiles.value) return false;
         for (const category of scopedUnusedCategories.value) {
@@ -789,12 +759,6 @@
         }
         return true;
     });
-    function allSharedLinksSelected(category: StorageCategory) {
-        return (
-            allSelectableFilesSelected.value &&
-            !(hiddenSharedStorage.value && category === 'attachments')
-        );
-    }
     function allUnusedSharedLinksSelected(category: StorageCategory) {
         return (
             allUnusedFilesSelected.value &&
@@ -870,9 +834,9 @@
                 referenceOnly: false,
             };
         }
-        if (partFullySelected(category, part) && allSharedLinksSelected(category)) {
-            return { bytes: entry.bytes, known: true, referenceOnly: false };
-        }
+        // Explicit selection cannot prove that every hard link of a shared file
+        // is inside the scanned roots, so only the backend's reclaimable total
+        // is treated as a known release.
         return { bytes: entry.bytes, known: false, referenceOnly: false };
     }
     function categoryReleaseEstimate(category: StorageCategory): ReleaseEstimate {
@@ -895,9 +859,6 @@
             };
         }
         if ((entry.sharedBytes ?? 0) === 0) {
-            return { bytes: entry.bytes, known: true, referenceOnly: false };
-        }
-        if (allSharedLinksSelected(category)) {
             return { bytes: entry.bytes, known: true, referenceOnly: false };
         }
         return { bytes: entry.bytes, known: false, referenceOnly: false };

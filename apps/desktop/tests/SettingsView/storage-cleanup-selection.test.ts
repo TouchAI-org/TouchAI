@@ -519,7 +519,10 @@ describe('given managed content can be removed and settings are protected', () =
         const dialog = await openSelection();
         const groups = [
             ['Conversation content', ['Conversations', 'Attachments', 'Attachment originals']],
-            ['Browser data', ['Web cache', 'Sign-in and site data', 'Browsing history']],
+            [
+                'Browser data',
+                ['Web cache', 'Sign-in and site data', 'Browsing history', 'Browser screenshots'],
+            ],
             [
                 'Activity records',
                 ['Call details', 'Usage statistics', 'Task records', 'Diagnostic logs'],
@@ -567,7 +570,11 @@ describe('given managed content can be removed and settings are protected', () =
                 .querySelector('[data-testid="storage-attachments-documents"]')
                 ?.getAttribute('aria-label')
         ).toBe('File attachments');
-        expect(dialog.querySelector('[data-testid*="screenshot"]')).toBeNull();
+        expect(
+            dialog
+                .querySelector('[data-testid="storage-temporary-screenshots"]')
+                ?.getAttribute('aria-label')
+        ).toBe('Browser screenshots');
         choose(dialog, 'unused');
         dialog.querySelector<HTMLButtonElement>('[data-testid="storage-database-turns"]')!.click();
         dialog
@@ -593,6 +600,58 @@ describe('given managed content can be removed and settings are protected', () =
         expect(payload.selection).toMatchObject({
             unused: false,
             parts: { attachments: ['images'], database: ['turns'] },
+        });
+    });
+
+    it('user selects independently allocated browser screenshots and cleans up only that part', async () => {
+        const screenshotBytes = 1024;
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            totalBytes: screenshotBytes,
+            reclaimableBytes: 0,
+            databaseFreeBytes: 0,
+            categories: [
+                {
+                    id: 'temporary',
+                    bytes: screenshotBytes,
+                    logicalBytes: screenshotBytes,
+                    sharedBytes: 0,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 0,
+                    parts: [
+                        {
+                            id: 'screenshots',
+                            bytes: screenshotBytes,
+                            logicalBytes: screenshotBytes,
+                            sharedBytes: 0,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        const row = dialog.querySelector<HTMLButtonElement>(
+            '[data-testid="storage-temporary-screenshots"]'
+        );
+        expect(row?.getAttribute('aria-label')).toBe('Browser screenshots');
+        expect(row?.getAttribute('aria-checked')).toBe('false');
+
+        row!.click();
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Expected to free\s+1 KB/);
+
+        dialog.querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-confirm"]')!.click();
+        await flushPromises();
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+            selection: {
+                unused: false,
+                categories: ['temporary'],
+                parts: { temporary: ['screenshots'] },
+            },
         });
     });
 
@@ -675,6 +734,53 @@ describe('given managed content can be removed and settings are protected', () =
         expect(payload.selection.categories).toEqual(['attachments']);
         expect(payload.selection.parts).toEqual({ attachments: ['images'] });
         expect(JSON.stringify(payload.selection)).not.toContain('screenshots');
+    });
+
+    it('user selects every visible shared file and still sees an unknown release estimate', async () => {
+        const sharedBytes = 140 * 1024;
+        mockTauriCommand('storage_scan', {
+            ...summary,
+            totalBytes: sharedBytes,
+            reclaimableBytes: 0,
+            databaseFreeBytes: 0,
+            categories: [
+                {
+                    id: 'attachments',
+                    bytes: sharedBytes,
+                    logicalBytes: sharedBytes,
+                    sharedBytes,
+                    reclaimableBytes: 0,
+                    fileCount: 1,
+                    unusedFileCount: 0,
+                    parts: [
+                        {
+                            id: 'images',
+                            bytes: sharedBytes,
+                            logicalBytes: sharedBytes,
+                            sharedBytes,
+                            reclaimableBytes: 0,
+                            fileCount: 1,
+                            unusedFileCount: 0,
+                        },
+                    ],
+                },
+            ],
+        });
+        const dialog = await openSelection();
+        choose(dialog, 'all');
+        await flushPromises();
+        expect(dialog.textContent).toMatch(/Selected files\s+140 KB/);
+        expect(dialog.textContent).not.toMatch(/Expected to free\s+140 KB/);
+
+        dialog.querySelector<HTMLButtonElement>('[data-testid="storage-cleanup-confirm"]')!.click();
+        await flushPromises();
+        expect(getLastTauriInvokeCall('storage_cleanup_selected')?.payload).toEqual({
+            selection: {
+                unused: false,
+                categories: ['attachments'],
+                parts: { attachments: ['images'] },
+            },
+        });
     });
 
     it('user unchecks one unused alias then sees expected release only while the full unused scope is selected', async () => {

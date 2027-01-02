@@ -22,6 +22,51 @@ import { getTauriInvokeCalls, mockTauriCommand } from '@tests/utils/tauri';
 import { nextTick, watch } from 'vue';
 
 describe('given preference writes and refreshes overlap', () => {
+    it('user changes a preference before the settings snapshot arrives and keeps that choice once initialization completes', async () => {
+        const snapshotRequested = deferred();
+        const snapshotReady = deferred();
+        let blockSnapshot = false;
+        fixture = createSettingsWindowFixture({
+            label: 'settings',
+            values: { start_minimized: 'true' },
+            query: {
+                async aroundInvoke(call, next) {
+                    const payload = call.payload as
+                        | {
+                              event?: string;
+                              payload?: { kind?: string; snapshot?: unknown };
+                          }
+                        | undefined;
+                    if (
+                        blockSnapshot &&
+                        call.cmd === 'plugin:event|emit_to' &&
+                        payload?.event === 'settings:command' &&
+                        payload.payload?.kind === 'reply' &&
+                        payload.payload.snapshot
+                    ) {
+                        snapshotRequested.resolve();
+                        await snapshotReady.promise;
+                    }
+                    return next();
+                },
+            },
+        });
+        await fixture.owner.api.initialize();
+        const store = fixture.store();
+        blockSnapshot = true;
+
+        const update = store.updateStartMinimized(false);
+        await snapshotRequested.promise;
+        expect(store.initialized).toBe(false);
+        expect(store.settings.startMinimized).toBe(false);
+
+        snapshotReady.resolve();
+        await update;
+        expect(store.initialized).toBe(true);
+        expect(store.settings.startMinimized).toBe(false);
+        expect(fixture.values.get('start_minimized')).toBe('false');
+    });
+
     it('user keeps the requested value while a refresh still sees the prior committed snapshot', async () => {
         const entered = deferred();
         const written = deferred();
